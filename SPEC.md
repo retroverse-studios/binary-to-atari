@@ -1,0 +1,250 @@
+# Binary to Atari: brief and spec
+
+*What does your binary look, sound and play like on an Atari?*
+
+Michael Borck · Retroverse Studios · 19 December 2026
+
+## Brief
+
+Binary to Atari turns any file into what an Atari 2600 would make of it: a picture drawn with the console's colours and sprite rules, a sound played through its TIA chip, and a short video of the bytes rolling up a TV screen in time with the sound. The first use is 2600 cartridge ROMs. It runs as one web page, and the file never leaves the browser.
+
+It is a converter, not a player. It never runs the file as a program: emulators such as Stella already play ROMs well. Every output comes from reading the bytes the way one part of the 2600's hardware would.
+
+**What makes it different.** Existing binary visualisers ([binvis.io](https://binvis.io/), arbvis) and sonifiers (raw import in Audacity, Executable Animator) treat bytes as abstract numbers. None uses one machine's hardware as the lens. Here the lens is the 2600: its 128-colour palette, its 8-pixel player graphics, its playfield, its two-channel TIA sound, and the 6502 instruction set. A cart ROM shows its own sprites and plays its own idea of sound. A JPEG shows and plays what a 2600 would make of it.
+
+**Who it is for.** 2600 homebrew authors and players (the AtariAge crowd), visitors to Retroverse Studios, and anyone curious about what is inside a cartridge. It also makes a plain point for teaching: the same bytes are code, pictures and sound, depending on who reads them.
+
+**It works when:**
+
+- A 2K or 4K ROM dropped on the page shows a picture and is ready to play within a second, with nothing uploaded.
+- The sprite strip shows recognisable characters, digits and fonts in known homebrew ROMs.
+- The sound comes from the same TIA code as the 6502.ts emulator, so it is the sound a 2600 makes for those register values.
+- Watch keeps picture and sound locked together: the line in the middle of the screen is the one being heard.
+- The same file and settings always give the same picture and sound, and a link can carry the settings.
+- The page works offline as one file, like Title Cart.
+
+## Scope for v1
+
+Version 1 is one static page with three options, **Look**, **Listen** and **Watch**, an NTSC/PAL switch, and PNG, WAV, WebM and JSON export.
+
+**In v1**
+
+- Any file up to 64 KB. Larger files are cut to their first 64 KB, and the page says so.
+- Look: colour map (rows or Hilbert curve), sprite strip, TV frames.
+- Listen: register stream, opcode music.
+- Watch: the rolling picture with sound, in four screen looks, recorded as a video.
+- A playhead that shows, in the Look picture, which bytes are sounding.
+- One NTSC/PAL switch for colours, frame rate and audio clock.
+- Export: picture as PNG, sound as WAV, Watch as WebM, register list as JSON.
+- A link that carries the settings (never the file).
+
+**Not planned**
+
+- Running the file in an emulator. Plenty of emulators already play ROMs; this tool only converts.
+- Changing bytes. Hack Kit does that for its own games.
+
+**Not in v1** (see Future work)
+
+- Telling code from data by following the program. v1 decodes every byte as an instruction, in order.
+- A CLI and batch export.
+
+## Input
+
+The page takes any file, splits it into the pieces a 2600 would see, and reads each piece's start address. Nothing about the file is assumed to be a cartridge until its size and vectors say so.
+
+| File size | Treated as | Pieces shown |
+| --- | --- | --- |
+| 2 KB | 2K cartridge | 1 piece at $F800 |
+| 4 KB | 4K cartridge | 1 piece at $F000 |
+| 8, 16, 32 KB | Bank-switched cartridge (F8, F6, F4 and their kin) | 2, 4 or 8 banks of 4 KB |
+| 64 KB | Larger schemes (3E, 3F, E0 and others) | 4 KB pieces |
+| Any other size | Raw bytes | 4 KB pieces, last piece short |
+
+**Vectors.** The last six bytes of each 4 KB piece hold the NMI, RESET and IRQ/BRK addresses. The page shows each piece's RESET address and marks it plausible when it points into cartridge space ($1000 to $1FFF and its mirrors, such as $F000 to $FFFF). A non-cartridge file almost never passes this, which is a useful clue in itself.
+
+**Unused space.** Runs of 16 or more identical bytes (usually $00 or $FF) are marked as unused. They show as flat colour in the picture and play as one short rest in the sound, which is how padding should look and sound.
+
+**TV standard.** One switch, NTSC or PAL, sets everything that differs between them:
+
+| Setting | NTSC | PAL |
+| --- | --- | --- |
+| Palette | 6502.ts NTSC table, 128 colours | 6502.ts PAL table, 128 colours |
+| Frames per second | 60 | 50 |
+| Lines per frame | 262 | 312 |
+| Audio samples per second (2 per line) | 31,440 | 31,200 |
+| Visible lines in TV frames and Watch | 192 | 228 |
+
+A ROM carries no flag for its TV standard, so the switch is left to the person.
+
+**Privacy.** The file is read with the browser's file API and never sent anywhere. The page carries the same rule as Title Cart: a Content-Security-Policy with `connect-src 'none'`, so the browser refuses any network request.
+
+## Look
+
+There are three ways to look, and each reads the bytes the way one part of the TIA would. The colour map and sprite strip draw each 4 KB piece separately, side by side, so banks stay apart.
+
+| Mode | One byte becomes | Layout | What it reveals |
+| --- | --- | --- | --- |
+| Colour map | One cell in the colour a colour register would show | Rows of 64, or a Hilbert curve | Structure: code, tables, padding, bank edges |
+| Sprite strip | A row of 8 pixels, as a player graphics register (GRP0) draws it | Columns of 128 bytes, left to right | Pictures: characters, digits, fonts, playfield shapes |
+| TV frames | Part of one TV line: background, playfield colour, and the three playfield registers | 160 × 192 frames (228 on PAL), stepped through or animated | What the bytes would put on a screen if a program sent them straight to the TIA |
+
+**Colour map.** The colour is palette entry `byte >> 1`. The TIA ignores bit 0 of a colour value, so $1E and $1F show the same colour, as they would on a console. The high 4 bits choose one of 16 hues, bits 1 to 3 one of 8 brightnesses. The Hilbert layout keeps bytes that are near each other in the file near each other in the picture. A 4 KB piece is one 64 × 64 square, a 2 KB piece two 32 × 32 squares stacked.
+
+**Sprite strip.** Bit 7 is the left pixel, as on the console. Many games store graphics upside down, because their drawing loops count down, so a **Flip** switch reverses each column. Column height is adjustable (8 to 256 bytes): at the height of a game's sprites, the frames line up side by side. **Wide pixels** draws each bit two pixels wide, closer to a TV. The foreground colour is picked from the palette.
+
+**TV frames.** Each line takes 5 bytes: COLUBK, COLUPF, PF0, PF1, PF2. The playfield follows the TIA's bit order (PF0 bits 4 to 7, PF1 bits 7 to 0, PF2 bits 0 to 7), each bit 4 pixels wide, and the right half repeats or mirrors the left (a **Mirror** switch, like CTRLPF bit 0). A frame of 192 lines uses 960 bytes, so a 4 KB ROM makes about 4 frames. A **Background only** option uses 1 byte a line (COLUBK alone) and makes about 21 frames from 4 KB. Pixels are drawn wider than tall, close to how a TV shows them.
+
+**Playhead.** While sound plays, a marker in the picture shows the bytes being heard. In the colour map and sprite strip it outlines the cells; in TV frames it moves to the frame that holds them.
+
+**Hover and click.** Pointing at any cell shows its offset, its address as the console would see it (for example $F3A2 in bank 2), its value in hex and binary, and the instruction that starts there. Clicking a cell plays from that byte.
+
+## Listen
+
+Both ways to listen turn the file into a list of register settings, one entry per TV frame, and play that list through one TIA synth. The register list is the shared format: Watch rolls the picture along it, and it can be saved as JSON.
+
+**The TIA synth.** A port of 6502.ts's `PCMChannel` and its mixing table (MIT). It has two channels, each with AUDC (tone, 4 bits), AUDF (pitch divider, 5 bits) and AUDV (volume, 4 bits), and makes two samples per TV line: 31,440 a second on NTSC, 31,200 on PAL. The browser resamples to the speaker's rate. A one-pole high-pass filter removes the DC offset.
+
+### Register stream
+
+Each frame reads the next 6 bytes as AUDC0, AUDF0, AUDV0, AUDC1, AUDF1, AUDV1, keeping only the bits each register has. This is what a 2600 music driver does once a frame, with the file as the score.
+
+| File | Frames | NTSC | PAL |
+| --- | --- | --- | --- |
+| 2 KB | 341 | 5.7 s | 6.8 s |
+| 4 KB | 683 | 11.4 s | 13.7 s |
+| 32 KB | 5,462 | 91 s | 109 s |
+
+These are upper limits: unused runs shorten them. A **Hold** setting keeps each entry for 1 to 8 frames, to slow it down. A **One channel** option reads 3 bytes a frame. Each run of unused space plays as one short rest, whatever its byte value: $FF padding would otherwise play at full volume.
+
+### Opcode music
+
+The bytes are decoded as 6502 instructions, and each instruction is one step of a tune (4 frames by default, 15 steps a second on NTSC). Channel 0 plays notes, channel 1 plays drums. Pitches come from AUDF values that land within 20 cents of an A minor pentatonic scale, from the same tuning table as Cartwright's Music tab (Stolberg's frequency guide). Drum settings follow Cartwright's, after Paul Slocum's guide.
+
+| Instructions | Channel | Sound |
+| --- | --- | --- |
+| Loads: LDA, LDX, LDY, LAX | 0 | Clear tone (AUDC 12), note chosen by the operand |
+| Stores: STA, STX, STY, SAX | 0 | Bright tone (AUDC 4), higher, note chosen by the operand |
+| Stores to AUDC0 to AUDV1 ($15 to $1A) | 0 | The same, at full volume: the program's own sound code stands out |
+| Arithmetic and compare: ADC, SBC, AND, ORA, EOR, CMP, CPX, CPY, BIT | 0 | Clear tone, lower half of the scale, softer |
+| Branches | 1 | Hi-hat (AUDC 8, AUDF 0) |
+| JSR, JMP | 1 | Kick (AUDC 15, AUDF 30) |
+| RTS, RTI | 1 | Snare (AUDC 8, AUDF 8) |
+| Undocumented and invalid opcodes | 1 | Buzz (AUDC 3) |
+| BRK ($00) and NOP | both | Rest |
+| Everything else (transfers, flags, stack, INC, DEC) | both | The last note rings on and fades |
+
+Drums fade by 2 volume steps a frame. Each unused run is one short rest, and $00 is BRK, so a file of text or pictures sounds very different from a program.
+
+**Length cap.** The page renders at most 18,000 frames (5 minutes on NTSC) from the starting byte.
+
+## Watch
+
+Watch is the picture and the sound together: the file's bytes roll up a TV screen as they play. It uses the Listen settings, so the same file can be watched as a register stream or as opcode music.
+
+**The rolling picture.** Each video frame draws 192 TV lines (228 on PAL), as in TV frames, starting from the byte being heard. The middle line of the screen is always the current byte, marked with a small arrow at each edge. As the sound moves on, the picture scrolls up:
+
+| Lines setting | Bytes a line | Register stream (6 bytes a frame) | Opcode music (about 2 bytes a step) |
+| --- | --- | --- | --- |
+| Playfield | 5 (COLUBK, COLUPF, PF0, PF1, PF2) | About 1 line a frame | Slow crawl |
+| Background | 1 (COLUBK) | 6 lines a frame | About 1 line a frame |
+
+The effect is an old TV whose vertical hold has slipped, rolling through the cartridge. Unused runs are skipped in the sound, so the picture jumps past padding rather than scrolling through it. A **Mirror** switch works as in TV frames.
+
+**Screen looks.** A **Screen** choice draws the picture four ways:
+
+| Look | What it adds |
+| --- | --- |
+| Clean pixels | Nothing: sharp TIA pixels, 4 × 3 screen pixels each |
+| Scanlines | A dark gap under every TV line |
+| CRT glow | Scanlines, a soft phosphor glow, and darker corners |
+| Poor reception | CRT glow plus snow, a rolling hum bar, and lines that slip sideways now and then |
+
+The snow uses a seeded random generator, so the same file and settings give the same video.
+
+**Recording.** **Record video** plays the sound from the starting byte and records the screen and sound together in real time, using the browser's MediaRecorder (VP9 or VP8 video, Opus audio, 640 × 576 on NTSC). It stops at the end of the sound, or when pressed again, and saves a WebM file. Browser-recorded WebM files carry no duration, so a later CLI step can remux them with ffmpeg (`ffmpeg -i in.webm -c copy out.webm`) or convert them to MP4.
+
+**Still.** In Watch, the PNG export saves the current screen with its look applied.
+
+## Architecture
+
+One core of plain functions does the work, with no page code in it. The web page and a later CLI are thin layers on that core, and one register list drives both the sound and the rolling picture.
+
+![One register list drives the sound and the rolling picture](images/architecture.svg)
+
+The file is split into pieces once. Look reads the pieces directly. Listen first turns them into the register list, from raw bytes or from decoded instructions, and only the synth makes sound. The synth reports where it is: Look draws that as the playhead, and Watch rolls its TV lines to it.
+
+**Language.** The core is TypeScript, not Python, because everything worth reusing (6502.ts, Title Cart's build, Cartwright's disassembler) is already JavaScript or TypeScript. A CLI runs the same core in Node. A PyPI package can wait or be skipped.
+
+**What to take from the Retroverse repos**
+
+| From | Take | For |
+| --- | --- | --- |
+| 6502.ts, as Cartwright and Title Cart already import it | Palettes (`lib/machine/stella/tia/palette`), opcode table (`lib/machine/cpu/Instruction`), `PCMChannel` and the `PCMAudio` mixing table | Colours, disassembly, the TIA synth |
+| Title Cart, `src/build.mjs` and `page/page.html` | esbuild into one HTML file, licence notices gathered from the packages, no-network rule | Packaging v1 |
+| Cartwright, `src/lib/learn/disasm.ts` | Tracing from the vectors through jumps and calls; banks and slices (3E, 3F, E0); unused runs; register reads and writes | Future work: real code versus data, per-bank listing |
+| Cartwright, `src/lib/learn/hardware.ts` | TIA and RIOT register names, each with a plain-words description | Hover text and listing labels |
+| Cartwright, `src/lib/music.ts` | `frequency()` and the drum table | Opcode music tuning |
+
+## Licensing and dependencies
+
+The project can be MIT, like Title Cart and Hack Kit, because everything it needs is MIT or Michael's own. The one thing to avoid is copying from Stella (GPL v2) or Ron Fries' TIASound.c (LGPL v2).
+
+| Dependency | Used for | Licence | Note |
+| --- | --- | --- | --- |
+| [6502.ts](https://github.com/6502ts/6502.ts) 1.1.4, Christian Speckner | NTSC and PAL palettes, opcode table, TIA sound code | MIT | Already used by Cartwright, Title Cart and Hack Kit |
+| Title Cart | Single-page build, licence notices, no-network rule | MIT | Michael's own |
+| Cartwright | Tracing disassembler, register names, tuning and drum tables | GPL-3.0 | GPL-3.0 only because it bundles batari Basic. The files used here are Michael's own and depend only on 6502.ts, so they can be used under MIT |
+| esbuild | Bundling the page into one file | MIT | Build time only |
+| lamejs | MP3 export when the page is hosted on claude.ai, which does not accept WAV downloads | LGPL-3.0 | Prototype only; loaded on demand, not bundled. Drop it in the real build, which saves WAV |
+
+The built page carries every bundled package's licence text, as Title Cart's build already does. No ROMs ship with the page. Examples and tests use Retroverse Studios' own cartridges, such as *Last Spur*, and a made-up sample cart.
+
+## Roadmap
+
+The prototype (`prototype/index.html`) covers most of v1. The rest of v1 is mainly packaging it the way Title Cart is packaged.
+
+1. **v1, the page.** The prototype's features with WAV export in place of MP3, plus the single-file build, licence notices, the no-network rule and a settings link. Tested against Retroverse ROMs.
+2. **v2, deeper reading and a CLI.** Items from Future work, starting with the tracing disassembler and the CLI.
+
+## Future work
+
+Ideas for v2 and later, roughly in order of value.
+
+**Reading the file better**
+
+- **Code versus data.** Use Cartwright's tracing disassembler to mark which bytes are code, data and unused. Opcode music can then play only real code, the colour map can tint code and data differently, and the listing becomes a proper per-bank disassembly.
+- **Real bank layouts.** Split 3E, 3F and E0 cartridges into their true 2K or 1K slices instead of 4 KB pieces.
+- **Sprite finder.** Guess the sprite height by looking for repeating patterns in the data, and set the sprite strip's column height and flip to match.
+- **SECAM palette.** 6502.ts also has the SECAM table, for a third TV standard.
+
+**Watch**
+
+- **More screen looks.** Screen curvature, colour bleed between neighbouring pixels, an RF interference pattern, and the brief roll and flash of a TV changing channel at the start.
+- **Smooth scrolling.** Scroll by part of a line each frame, so the register stream rolls without small jumps.
+- **A sprite view in Watch.** Roll the sprite strip past a fixed window instead of TV lines.
+- **Title and end cards.** A few seconds of the file name and the Binary to Atari name drawn in TIA style before and after the video.
+- **Animated GIF export.** A short loop for sharing where video won't play.
+
+**Sound**
+
+- **More scales and voices.** A choice of scale (major, minor, blues), and other mappings from instructions to sound.
+- **Better tuning.** Use TIAtune-style tuning for more in-tune notes.
+- **A third Listen mode.** Treat each byte as one sample of 4-bit volume (the trick 2600 games use for digitised speech) for a harsher, raw sound.
+
+**Output and tooling**
+
+- **CLI.** `binary-to-atari look|listen|watch rom.bin` writing PNG, WAV and MP4 (via ffmpeg), for single files or a whole folder.
+- **Contact sheet.** One image with the colour map or sprite strip of every ROM in a folder, for comparing a collection at a glance.
+- **Compare two files.** Two versions of a ROM side by side, such as NTSC and PAL releases, or two builds of a homebrew, with the differing bytes marked.
+- **Back to the console.** Save the register list as a 2600 ROM that plays the sound and shows the colour map, to run on a Harmony or UnoCart. This plays the conversion, not the original file.
+
+**Parked**
+
+- **Generator seeds.** Feeding a file's hash and features to an image or music generator. Interesting, but outside the "as an Atari would" idea.
+
+## Open questions
+
+- **Where it lives.** binary-to-atari.retroverse.studio, like the other tools?
+- **Sprite strip defaults.** Is 128 bytes per column and no flip the best first view for most ROMs? Testing on a set of homebrew ROMs will tell.
+- **Watch default.** Should Watch open with the register stream (fast, lively) or opcode music (slower, more musical)?
+- **Recording length.** Is 5 minutes the right cap for a video, or should Watch default to a shorter clip, such as the first 60 seconds?
