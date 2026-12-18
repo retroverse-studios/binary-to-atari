@@ -1,7 +1,10 @@
-ops=open('data/opcodes.txt').read().split()
-T={}
-for i,t in enumerate(ops):
-    m,md=t.split(':'); T.setdefault((m,md),i)
+# Assembles the made-up 4K sample cart in samples/. Run from the repo top: python3 tools/make-sample-cart.py
+# The opcodes this little program uses: (mnemonic, addressing mode) -> opcode byte
+T={('SEI','imp'):0x78,('CLD','imp'):0xD8,('LDX','imm'):0xA2,('TXA','imp'):0x8A,('TAY','imp'):0xA8,
+   ('DEX','imp'):0xCA,('TXS','imp'):0x9A,('PHA','imp'):0x48,('BNE','rel'):0xD0,('BEQ','rel'):0xF0,
+   ('LDA','imm'):0xA9,('LDA','zp'):0xA5,('LDA','abx'):0xBD,('LDA','aby'):0xB9,('STA','zp'):0x85,
+   ('ADC','zp'):0x65,('INC','zp'):0xE6,('DEC','zp'):0xC6,('LSR','imp'):0x4A,('AND','imm'):0x29,
+   ('JSR','abs'):0x20,('JMP','abs'):0x4C,('RTS','imp'):0x60}
 L={'imp':1,'imm':2,'zp':2,'zpx':2,'zpy':2,'izx':2,'izy':2,'rel':2,'abs':3,'abx':3,'aby':3,'ind':3}
 # program: (label, mnem, mode, operand)
 P=[
@@ -65,6 +68,5 @@ def assemble():
     print('code bytes',code_end-0xF000)
     return out
 b=assemble()
-open('data/sample-cart.bin','wb').write(b)
-import base64; open('data/sample-cart.b64','w').write(base64.b64encode(b).decode())
-print(len(base64.b64encode(b)))
+open('samples/sample-cart.bin','wb').write(b)
+print('wrote samples/sample-cart.bin',len(b),'bytes')

@@ -4,20 +4,30 @@
 
 Any file, drawn with the Atari 2600's colours and sprite rules (Look), played through its TIA sound chip (Listen), and rolled up a TV screen in time with the sound (Watch). A Retroverse Studios project. It converts; it never runs the file.
 
+**[Open Binary to Atari](https://binary-to-atari.retroverse.studio/)**, or download the page from there and use it with your internet switched off. Your file stays on your computer: there is no upload and no server, and the page carries a rule that makes the browser refuse to send anything.
+
+## Building it
+
+You need Node.
+
+```
+make          # site/index.html, and site/binary-to-atari.html to download
+make test     # opens the page in Chrome with no window and tries every view
+make serve    # http://localhost:8601
+```
+
 | Path | What it is |
 | --- | --- |
-| `SPEC.md` | Brief, spec, roadmap and future work |
-| `images/architecture.svg` | Architecture diagram (PNG copy beside it) |
-| `prototype/index.html` | The prototype page, one self-contained file. Open it in a browser |
-| `prototype/src/page.tpl.html` | The page's source: markup, styles and script, with placeholders for the data |
-| `prototype/src/build.py` | Fills the placeholders and writes `prototype/index.html` |
-| `prototype/src/data/` | NTSC and PAL palettes and the opcode table (from 6502.ts, MIT), and the sample cart |
-| `prototype/src/extract_6502ts.js` | Regenerates the palettes and opcode table from 6502.ts |
-| `prototype/src/make_sample_cart.py` | Assembles the made-up 4K sample cart |
+| [`docs/spec.md`](docs/spec.md) | Brief, spec, roadmap and future work |
+| [`page/page.html`](page/page.html) | The page's markup and styles. `site/` is built from it |
+| [`src/app.js`](src/app.js) | The page's code: reading the file, the pictures, the TIA synth, Watch and export |
+| [`src/tables.js`](src/tables.js) | The NTSC and PAL palettes and the 6502 opcode table, taken from 6502.ts |
+| [`src/build.mjs`](src/build.mjs) | Bundles it all into one HTML file, with the licence texts at its foot |
+| [`samples/`](samples/) | The made-up 4K sample cart; [`tools/make-sample-cart.py`](tools/make-sample-cart.py) assembles it |
+| [`tools/test-page.mjs`](tools/test-page.mjs) | The browser test behind `make test` |
+| [`JOURNAL.md`](JOURNAL.md) | What was asked, tried and decided |
 
-Edit `page.tpl.html`, then run `python3 build.py` in `prototype/src`.
-
-The TIA sound code in the page is a port of 6502.ts's `PCMChannel` (MIT, Christian Speckner). Saving files uses the browser's normal download when the page is opened on its own. Watch recordings are WebM from the browser's MediaRecorder; remux with `ffmpeg -i in.webm -c copy out.webm` to give them a duration.
+The TIA sound code is a port of 6502.ts's `PCMChannel` (MIT, Christian Speckner). Watch recordings are WebM from the browser's MediaRecorder; remux with `ffmpeg -i in.webm -c copy out.webm` to give them a duration.
 
 ## Who made this, and how
 

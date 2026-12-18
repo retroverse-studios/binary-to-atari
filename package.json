@@ -1,0 +1,10 @@
+{
+  "name": "binary-to-atari-page",
+  "private": true,
+  "type": "module",
+  "description": "Builds the Binary to Atari page. The palettes, opcode table and TIA sound come from 6502.ts (MIT)",
+  "license": "MIT",
+  "scripts": { "build": "make", "test": "make test" },
+  "dependencies": { "6502.ts": "1.1.4" },
+  "devDependencies": { "esbuild": "0.24.2" }
+}

@@ -169,7 +169,7 @@ The snow uses a seeded random generator, so the same file and settings give the 
 
 One core of plain functions does the work, with no page code in it. The web page and a later CLI are thin layers on that core, and one register list drives both the sound and the rolling picture.
 
-![One register list drives the sound and the rolling picture](images/architecture.svg)
+![One register list drives the sound and the rolling picture](img/architecture.svg)
 
 The file is split into pieces once. Look reads the pieces directly. Listen first turns them into the register list, from raw bytes or from decoded instructions, and only the synth makes sound. The synth reports where it is: Look draws that as the playhead, and Watch rolls its TV lines to it.
 
@@ -195,15 +195,14 @@ The project can be MIT, like Title Cart and Hack Kit, because everything it need
 | Title Cart | Single-page build, licence notices, no-network rule | MIT | Michael's own |
 | Cartwright | Tracing disassembler, register names, tuning and drum tables | GPL-3.0 | GPL-3.0 only because it bundles batari Basic. The files used here are Michael's own and depend only on 6502.ts, so they can be used under MIT |
 | esbuild | Bundling the page into one file | MIT | Build time only |
-| lamejs | MP3 export when the page is hosted on claude.ai, which does not accept WAV downloads | LGPL-3.0 | Prototype only; loaded on demand, not bundled. Drop it in the real build, which saves WAV |
 
 The built page carries every bundled package's licence text, as Title Cart's build already does. No ROMs ship with the page. Examples and tests use Retroverse Studios' own cartridges, such as *Last Spur*, and a made-up sample cart.
 
 ## Roadmap
 
-The prototype (`prototype/index.html`) covers most of v1. The rest of v1 is mainly packaging it the way Title Cart is packaged.
+The prototype from the first session is now packaged the way Title Cart is: one page built from `page/` and `src/`, with WAV export, the licence notices and the no-network rule (19 December 2026). What remains of v1 is below.
 
-1. **v1, the page.** The prototype's features with WAV export in place of MP3, plus the single-file build, licence notices, the no-network rule and a settings link. Tested against Retroverse ROMs.
+1. **v1, the page.** A settings link, the core split out of the page code so a CLI can share it, and tests against Retroverse ROMs.
 2. **v2, deeper reading and a CLI.** Items from Future work, starting with the tracing disassembler and the CLI.
 
 ## Future work

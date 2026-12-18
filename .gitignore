@@ -8,7 +8,7 @@ journal-raw/
 # other people's ROMs never go in this repo (the made-up sample cart is ours)
 *.bin
 *.a26
-!prototype/src/data/sample-cart.bin
+!samples/sample-cart.bin
 rom/
 
 # build output

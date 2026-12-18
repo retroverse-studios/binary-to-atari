@@ -31,3 +31,9 @@ The model suggested alternatives (Any Cart, Byte Telly, Cart Scope, ROM Radio, T
 Byte Telly raised the idea of a movie. The model proposed a rolling picture: the TV lines scroll up in step with the sound, and the line in the middle is the one being heard. Michael asked for it as a third view, Watch, with screen looks ("static or scanlines or something"): clean, scanlines, CRT glow, poor reception. He ruled out running the uploaded ROM: "there are plenty of other ways to play the ROM, this is just a project to convert to image, sound and video." Future ideas went into the spec.
 
 ## 2026-12-19, session 2 (Claude Code): into git
+
+Michael asked for the folder to go under git and onto GitHub, to be laid out the way his other tools are, for an audit of the spec and code, and then for questions before building on. "In most cases if there is a choice to do it one way or another, let's make it an option so the user can choose." He asked whether everything can stay in the browser, with a FastAPI app on his server as a fallback.
+
+The first commit holds the web session's files as they came, plus this journal, `AI-USE.md` and the licence. The web conversation went into `journal-raw/`, kept private like the other projects' transcripts.
+
+The model then laid the folder out like Title Cart: `page/` and `src/` build into `site/index.html` and a copy to download, `make test` drives the page in Chrome with no window, and a Pages workflow publishes `site/`. On the way it found and removed what only made sense on claude.ai: fonts loaded from Google, an MP3 encoder fetched from a CDN (WAV export now, as the spec said), and claude.ai's own save and hot-reload hooks. It added the rule that stops the page sending anything. It checked the TIA sound port against 6502.ts's source and found it faithful, and checked that taking the opcode table straight from 6502.ts gives the same table as the prototype's copy.

@@ -5,7 +5,7 @@ Some people in the Atari 2600 scene would rather not use or support things made 
 ## What generative AI models did
 
 - **Spec.** Wrote the brief and spec ([`SPEC.md`](SPEC.md)) from a conversation with me, and drew the architecture diagram. Proposed most of the ways the bytes are read: the colour map, the sprite strip, TV frames, the register stream, opcode music and the rolling Watch picture.
-- **Code.** Wrote all of it: the prototype page, its build script, the script that pulls data out of 6502.ts, and the TIA sound code, which is a port of 6502.ts's own.
+- **Code.** Wrote all of it: the page, its build, the browser test, and the TIA sound code, which is a port of 6502.ts's own.
 - **Sample cart.** Wrote the made-up 4K sample cartridge and drew its ship, face, runner and digit graphics, as code.
 - **Text.** Wrote the page, the README and this file.
 - **Research.** Searched for existing tools and for clashes with the name.
@@ -29,7 +29,7 @@ No ROMs are included. The sample cart is made up and is not a game.
 
 I check the work by using it: opening files in the page, looking at the pictures and listening to the sound. I do not review the code line by line; the automated checks below do that job.
 
-There are no automated checks in the repo yet. In the first session the model ran the page in a browser with no window, opened the sample cart and one of my own cartridges in all three views, and recorded a video. The TIA sound code has since been compared with 6502.ts's source, line by line, by a model.
+`make test` opens the finished page in Chrome with no window, the way someone who downloaded it would. It tries every view on the sample cart (and on any file you give it), saves a picture, a sound and the register list, and checks that the page asks the network for nothing and that the browser refuses when the page is told to send something. The TIA sound code was compared with 6502.ts's source, line by line, by a model, and the opcode table is taken from 6502.ts when the page is built.
 
 Mistakes may remain. If you find one, please [open an issue](https://github.com/retroverse-studios/binary-to-atari/issues) or send a pull request.
 

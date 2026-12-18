@@ -1,215 +1,9 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Binary to Atari</title>
-<meta name="claude:search" content="A prototype tool that shows, plays and films any file the way an Atari 2600 would. Drop in a cartridge ROM or any binary to see its bytes as a colour map, a sprite strip or TV frames in the console's NTSC or PAL palette, hear them through an emulated TIA sound chip as a register stream or as 6502 opcode music, and watch them roll up a CRT-style screen in time with the sound. Also called a ROM visualiser, binary sonifier or cart viewer.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#efe8dd,#15110e);--card:light-dark(#fffaf2,#1f1915);--ink:light-dark(#1b1410,#efe7da);--mute:light-dark(#6b5d50,#a89a8a);--line:light-dark(#d9ccbb,#3a2f27);--acc:#e4572e;--acc2:light-dark(#b83d1a,#ff8a5c);--wood:#6e4325}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:Silkscreen,"Space Grotesk",monospace;font-weight:700;line-height:1.05;margin:0}
-h2{font-size:18px;margin-bottom:10px}
-button,select,input{font:inherit;color:inherit}
-button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
-button:focus-visible,select:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--acc);outline-offset:2px}
-.mono,code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
-.mute{color:var(--mute)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-
-<style>
-header{background:repeating-linear-gradient(90deg,#5d3820 0 7px,#6e4325 7px 15px,#7a4b2a 15px 19px,#64391f 19px 27px);color:#f6eee2}
-header .in{max-width:1240px;margin:0 auto;padding:22px 16px 18px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
-header h1{font-size:clamp(32px,5vw,48px);color:#fff6e8;text-shadow:3px 3px 0 #2a170b}
-header p{margin:6px 0 0;max-width:60ch;color:#f3dcc0}
-header p.tag{font-size:19px;font-weight:600;color:#fff6e8}
-.ribs{height:14px;background:repeating-linear-gradient(0deg,#0d0b0a 0 2px,#262220 2px 4px)}
-.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.acts button{background:#1b120c;color:#fff1de;border-color:#2a1b11}
-.acts button.go{background:var(--acc);border-color:var(--acc);color:#fff}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
-.seg input{position:absolute;opacity:0;pointer-events:none}
-.seg label{min-height:44px;padding:0 14px;display:flex;align-items:center;cursor:pointer;font-size:15px}
-.seg input:checked+label{background:var(--acc);color:#fff}
-header .seg{border-color:#2a1b11;background:#1b120c;color:#fff1de}
-</style>
-<header>
-  <div class="in">
-    <div>
-      <h1>Binary to Atari</h1>
-      <p class="tag">What does your binary look, sound and play like on an Atari?</p>
-      <p>Any file, drawn with the 2600's colours and sprite rules, played through its TIA sound chip, and rolled across a TV. Nothing leaves your browser.</p>
-    </div>
-    <div class="acts">
-      <input type="file" id="file" hidden>
-      <button class="go" id="open">Open a file</button>
-      <button id="sample">Sample cart</button>
-      <div class="seg" role="radiogroup" aria-label="TV standard">
-        <input type="radio" name="tv" id="tv-ntsc" value="ntsc" checked><label for="tv-ntsc">NTSC</label>
-        <input type="radio" name="tv" id="tv-pal" value="pal"><label for="tv-pal">PAL</label>
-      </div>
-    </div>
-  </div>
-  <div class="ribs"></div>
-</header>
-
-<style>
-main{max-width:1240px;margin:0 auto;padding:18px 16px 40px;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;align-items:start}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
-.fileline{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
-.fileline b{font-size:20px}
-.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:10px 0}
-.row label.chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
-.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
-.row input[type=range]{accent-color:var(--acc);width:140px}
-select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
-.bezel{background:#0b0908;border-radius:14px;padding:12px;border:3px solid #2b221c;box-shadow:inset 0 0 0 2px #000}
-.scr{position:relative;max-height:68vh;overflow:auto;border-radius:6px;background:#000}
-.scr canvas{display:block;width:100%;image-rendering:pixelated}
-#ovl{position:absolute;inset:0 auto auto 0;cursor:crosshair;image-rendering:auto}
-.readout{margin-top:10px;min-height:2.6em}
-.swatch{display:inline-block;width:22px;height:22px;border-radius:5px;border:1px solid var(--line);vertical-align:middle}
-.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
-.views label{font-family:Silkscreen,"Space Grotesk",monospace;font-weight:700;font-size:17px;padding:0 18px}
-#wv{display:block;width:100%;border-radius:18px;background:#000}
-</style>
-<main>
-  <div class="fileline"><b id="fname">No file</b><span class="mute" id="fmeta"></span><span class="mute" id="sampleNote"></span></div>
-
-  <section class="card" aria-label="Look and Watch">
-    <div class="row" style="margin-top:0;justify-content:space-between">
-      <div class="seg views" role="radiogroup" aria-label="View">
-        <input type="radio" name="view" id="view-look" value="look" checked><label for="view-look">Look</label>
-        <input type="radio" name="view" id="view-watch" value="watch"><label for="view-watch">Watch</label>
-      </div>
-      <div class="seg" role="radiogroup" aria-label="Look mode" id="lookModes">
-        <input type="radio" name="look" id="look-cm" value="cm" checked><label for="look-cm">Colour map</label>
-        <input type="radio" name="look" id="look-ss" value="ss"><label for="look-ss">Sprite strip</label>
-        <input type="radio" name="look" id="look-tv" value="tv"><label for="look-tv">TV frames</label>
-      </div>
-    </div>
-    <div class="row" id="opt-cm">
-      <label>Layout <select id="cmLayout"><option value="hil">Hilbert curve</option><option value="rows">Rows of 64</option></select></label>
-      <span class="hint" style="margin:0">Each byte is one cell; bit 0 is ignored, as on the console.</span>
-    </div>
-    <div class="row" id="opt-ss" hidden>
-      <label>Column <select id="ssH"><option>8</option><option>16</option><option>32</option><option>64</option><option selected>128</option><option>256</option></select> bytes</label>
-      <label class="chk"><input type="checkbox" id="ssFlip"> Flip</label>
-      <label class="chk"><input type="checkbox" id="ssWide" checked> Wide pixels</label>
-      <label>Colour <input type="range" id="ssCol" min="0" max="127" value="15"> <span class="swatch" id="ssSw"></span></label>
-    </div>
-    <div class="row" id="opt-tv" hidden>
-      <label class="chk"><input type="checkbox" id="tvBg"> Background only</label>
-      <label class="chk"><input type="checkbox" id="tvMir"> Mirror</label>
-      <label>Frame <input type="range" id="tvF" min="0" max="0" value="0"> <span id="tvFn" class="mono"></span></label>
-      <button id="tvAnim">Animate</button>
-    </div>
-    <div class="row" id="opt-watch" hidden>
-      <label>Lines <select id="wLines"><option value="5">Playfield (5 bytes a line)</option><option value="1">Background (1 byte a line)</option></select></label>
-      <label class="chk"><input type="checkbox" id="wMir"> Mirror</label>
-      <label>Screen <select id="wCrt"><option value="off">Clean pixels</option><option value="scan">Scanlines</option><option value="crt" selected>CRT glow</option><option value="static">Poor reception</option></select></label>
-      <button id="wRec">Record video</button>
-    </div>
-    <div class="bezel"><div class="scr" id="scr"><canvas id="cv"></canvas><canvas id="ovl"></canvas></div><canvas id="wv" hidden></canvas></div>
-    <div class="readout mono" id="hover">Point at the picture to read a byte. Click to play from there.</div>
-    <p class="hint" id="watchHint" hidden>Watch rolls the bytes up the screen as they play, using the Listen settings. The marked centre line is what you hear. Recording runs in real time and saves a WebM video.</p>
-  </section>
-
-  <section class="card" aria-label="Listen">
-    <style>
-      .regs{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:4px 10px;margin-top:12px}
-      .regs span{padding:2px 0}.regs .h{color:var(--mute);font-size:13px}
-      .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--acc)}
-      #scope{width:100%;height:96px;display:block;background:#0b0908;border-radius:10px;margin-top:12px}
-      .prog{height:8px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--acc)}
-      .play{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.play .go{background:var(--acc);border-color:var(--acc);color:#fff;min-width:110px}
-    </style>
-    <div class="row" style="margin-top:0;justify-content:space-between">
-      <h2 style="margin:0">Listen</h2>
-      <div class="seg" role="radiogroup" aria-label="Listen mode">
-        <input type="radio" name="listen" id="ls-reg" value="reg" checked><label for="ls-reg">Register stream</label>
-        <input type="radio" name="listen" id="ls-ops" value="ops"><label for="ls-ops">Opcode music</label>
-      </div>
-    </div>
-    <div class="row" id="opt-reg">
-      <label>Hold <input type="range" id="regHold" min="1" max="8" value="1"> <span id="regHoldN" class="mono">1</span> frame</label>
-      <label class="chk"><input type="checkbox" id="regOne"> One channel</label>
-    </div>
-    <div class="row" id="opt-ops" hidden>
-      <label>Step <input type="range" id="opsStep" min="1" max="8" value="4"> <span id="opsStepN" class="mono">4</span> frames</label>
-    </div>
-    <p class="hint" id="lsAbout"></p>
-    <div class="play">
-      <button class="go" id="play">Play</button>
-      <button id="fromStart">From the start</button>
-    </div>
-    <div class="prog"><i id="progBar"></i></div>
-    <div class="mono mute" id="ptime" style="margin-top:6px">0.0 s</div>
-    <canvas id="scope"></canvas>
-    <div class="regs mono" id="regs"></div>
-    <div class="mono" id="nowOp" style="margin-top:10px;min-height:1.6em"></div>
-  </section>
-
-  <section class="card" aria-label="Listing">
-    <style>
-      #listing{margin:0;font-size:13px;line-height:1.6;overflow-x:auto}
-      #listing div{white-space:pre;padding:0 6px;border-radius:4px}
-      #listing .cur{background:color-mix(in srgb,var(--acc) 22%,transparent)}
-      #listing .tia{color:var(--acc2)}
-    </style>
-    <h2>Listing</h2>
-    <p class="hint" style="margin:-4px 0 8px">Every byte decoded as a 6502 instruction, in order. Code and data are not told apart yet.</p>
-    <div id="listing" class="mono"></div>
-  </section>
-
-  <section class="card" aria-label="Pieces and export">
-    <style>
-      table{border-collapse:collapse;width:100%;font-size:14px}
-      th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
-      th{color:var(--mute);font-weight:500}
-      .ok{color:#3f9b52}.no{color:var(--mute)}
-      .exp{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-    </style>
-    <h2>Pieces</h2>
-    <div class="scroll" style="max-height:260px;overflow:auto"><table class="stack"><thead><tr><th>Piece</th><th>Address</th><th>RESET</th><th>Unused</th></tr></thead><tbody id="pieces"></tbody></table></div>
-    <h2 style="margin-top:18px">Export</h2>
-    <div class="exp">
-      <button id="xPng">Picture (PNG)</button>
-      <button id="xMp3">Sound (MP3)</button>
-      <button id="xJson">Register list (JSON)</button>
-    </div>
-    <p class="hint" id="xMsg"></p>
-  </section>
-</main>
-
-<style>
-footer{border-top:1px solid var(--line)}
-footer .in{max-width:1240px;margin:0 auto;padding:18px 16px 32px;font-size:14px;color:var(--mute)}
-footer a{color:var(--acc2)}
-</style>
-<footer><div class="in">
-  Prototype from Retroverse Studios. Colours, the opcode table and the TIA sound code come from <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner (MIT); the sound is a port of its PCMChannel. Tuning and drum settings follow Cartwright's Music tab. Your file is read in this page only and is never uploaded.
-</div></footer>
-
-<script>
-{
-// ---------- data from 6502.ts (MIT) ----------
-const PALHEX={ntsc:"/*NTSC*/",pal:"/*PAL*/"};
-const OPS="/*OPS*/".split(' ').map(t=>t.split(':'));
-const SAMPLE="/*SAMPLE*/";
+// The page: wires the controls to the reading, drawing and sound code.
+import { PALETTES, OPS } from './tables.js';
+const SAMPLE = SAMPLE_B64;   // the made-up sample cart, put in by the build
 const LEN={imp:1,imm:2,zp:2,zpx:2,zpy:2,izx:2,izy:2,rel:2,abs:3,abx:3,aby:3,ind:3};
 const TIA=['VSYNC','VBLANK','WSYNC','RSYNC','NUSIZ0','NUSIZ1','COLUP0','COLUP1','COLUPF','COLUBK','CTRLPF','REFP0','REFP1','PF0','PF1','PF2','RESP0','RESP1','RESM0','RESM1','RESBL','AUDC0','AUDC1','AUDF0','AUDF1','AUDV0','AUDV1','GRP0','GRP1','ENAM0','ENAM1','ENABL','HMP0','HMP1','HMM0','HMM1','HMBL','VDELP0','VDELP1','VDELBL','RESMP0','RESMP1','HMOVE','HMCLR','CXCLR'];
-const pals={};
-for(const k in PALHEX){const h=PALHEX[k],a=new Uint32Array(128),rgb=[];for(let i=0;i<128;i++){const r=parseInt(h.substr(i*6,2),16),g=parseInt(h.substr(i*6+2,2),16),b=parseInt(h.substr(i*6+4,2),16);a[i]=(255<<24)|(b<<16)|(g<<8)|r;rgb.push([r,g,b])}pals[k]={u32:a,rgb}}
+const pals=PALETTES;
 const TVS={ntsc:{fps:60,lines:262,vis:192},pal:{fps:50,lines:312,vis:228}};
 
 const $=id=>document.getElementById(id);
@@ -491,12 +285,9 @@ $('tvAnim').onclick=()=>{if(anim){cancelAnimationFrame(anim);anim=0;$('tvAnim').
   const step=ts=>{if(ts-animLast>1000/TVS[radio('tv')].fps*6){animLast=ts;const fr=$('tvF');fr.value=(+fr.value+1)%(+fr.max+1);render()}anim=requestAnimationFrame(step)};anim=requestAnimationFrame(step)};
 
 // ---------- export ----------
-async function save(filename,blob){
-  try{const d=await window.claude?.use?.('downloads');
-    if(d){await d.save({filename,data:blob});$('xMsg').textContent='Saved '+filename;return}
-  }catch(e){$('xMsg').textContent=e.code==='declined'?'Not saved.':'Could not save: '+(e.message||e.code);return}
-  if(window.claude){$('xMsg').textContent='Saving files is not available in this view.';return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+function save(filename,blob){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  $('xMsg').textContent='Saved '+filename;
 }
 const base=()=>(S.name||'file').replace(/\.[^.]*$/,'').replace(/[^\w -]+/g,'_');
 $('wRec').onclick=async()=>{
@@ -513,14 +304,12 @@ $('wRec').onclick=async()=>{
 };
 $('xPng').onclick=()=>{if(radio('view')==='watch'){wv.toBlob(bl=>save(`${base()} watch ${radio('tv')}.png`,bl),'image/png');return}const L=S.look,k=Math.max(1,Math.floor(1600/Math.max(L.w*L.sx,L.h))),c=document.createElement('canvas');c.width=L.w*L.sx*k;c.height=L.h*k;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage($('cv'),0,0,c.width,c.height);c.toBlob(bl=>save(`${base()} ${radio('look')} ${radio('tv')}.png`,bl),'image/png')};
 $('xJson').onclick=()=>{const T=S.tl,fr=[];for(let f=0;f<T.frames;f++)fr.push([...T.regs.subarray(f*6,f*6+6)]);save(`${base()} registers.json`,new Blob([JSON.stringify({tv:radio('tv'),fps:T.fps,registers:['AUDC0','AUDF0','AUDV0','AUDC1','AUDF1','AUDV1'],frames:fr})],{type:'application/json'}))};
-$('xMp3').onclick=async()=>{
-  const T=S.tl;if(!T)return;$('xMsg').textContent='Encoding MP3…';
-  try{if(!window.lamejs)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';s.onload=ok;s.onerror=()=>no(new Error('encoder did not load'));document.head.appendChild(s)});
-    const R=32000,n=Math.floor(T.pcm.length*R/T.rate),pcm=new Int16Array(n);for(let i=0;i<n;i++){const p=i*T.rate/R,j=Math.floor(p),a=p-j,v=(T.pcm[j]||0)*(1-a)+(T.pcm[j+1]||0)*a;pcm[i]=Math.max(-32768,Math.min(32767,v*32767))}
-    const enc=new lamejs.Mp3Encoder(1,R,128),parts=[];for(let i=0;i<n;i+=1152){const d=enc.encodeBuffer(pcm.subarray(i,i+1152));if(d.length)parts.push(new Uint8Array(d))}const e=enc.flush();if(e.length)parts.push(new Uint8Array(e));
-    await save(`${base()} ${radio('listen')} ${radio('tv')}.mp3`,new Blob(parts,{type:'audio/mpeg'}));
-  }catch(e){$('xMsg').textContent='MP3 export failed: '+e.message}
-};
+$('xWav').onclick=()=>{const T=S.tl;if(!T||!T.frames)return;save(`${base()} ${radio('listen')} ${radio('tv')}.wav`,wav(T.pcm,T.rate))};
+// 16-bit mono WAV at the TIA's own rate (31,440 or 31,200 samples a second)
+function wav(pcm,rate){const n=pcm.length,buf=new ArrayBuffer(44+n*2),d=new DataView(buf),s=(o,t)=>{for(let k=0;k<t.length;k++)d.setUint8(o+k,t.charCodeAt(k))};
+  s(0,'RIFF');d.setUint32(4,36+n*2,true);s(8,'WAVE');s(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,rate,true);d.setUint32(28,rate*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);s(36,'data');d.setUint32(40,n*2,true);
+  for(let k=0;k<n;k++)d.setInt16(44+k*2,Math.max(-32768,Math.min(32767,Math.round(pcm[k]*32767))),true);
+  return new Blob([buf],{type:'audio/wav'})}
 
 // ---------- wiring ----------
 $('open').onclick=()=>$('file').click();
@@ -540,8 +329,3 @@ for(const el of document.querySelectorAll('input[name=listen]'))el.addEventListe
 for(const id of['regHold','regOne','opsStep'])$(id).addEventListener('input',buildTimeline);
 new ResizeObserver(()=>{sizeOvl();drawOvl()}).observe($('scr'));
 loadSample();
-}
-</script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
-</body>
-</html>
