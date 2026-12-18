@@ -4,7 +4,7 @@ Some people in the Atari 2600 scene would rather not use or support things made 
 
 ## What generative AI models did
 
-- **Spec.** Wrote the brief and spec ([`SPEC.md`](SPEC.md)) from a conversation with me, and drew the architecture diagram. Proposed most of the ways the bytes are read: the colour map, the sprite strip, TV frames, the register stream, opcode music and the rolling Watch picture.
+- **Spec.** Wrote the brief and spec ([`docs/spec.md`](docs/spec.md)) from a conversation with me, and drew the architecture diagram. Proposed most of the ways the bytes are read: the colour map, the sprite strip, TV frames, the register stream, opcode music and the rolling Watch picture.
 - **Code.** Wrote all of it: the page, its build, the browser test, and the TIA sound code, which is a port of 6502.ts's own.
 - **Sample cart.** Wrote the made-up 4K sample cartridge and drew its ship, face, runner and digit graphics, as code.
 - **Text.** Wrote the page, the README and this file.
