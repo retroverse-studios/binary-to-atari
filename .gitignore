@@ -15,3 +15,6 @@ rom/
 build/
 node_modules/
 __pycache__/
+
+# (again, after the exceptions above, which would let them back in)
+._*
