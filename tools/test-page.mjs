@@ -94,6 +94,9 @@ await c.js(`(() => { const s = document.getElementById('pcLay'); s.value = 'row'
 { const before = new Set(fs.readdirSync(c.saved)); await c.js('document.getElementById("xZip").click()'); await c.wait(300); await c.until('!document.body.dataset.busy', 60000); await c.wait(500);
   const z = fs.readdirSync(c.saved).find((f) => !before.has(f) && f.endsWith('.zip')), b = z && fs.readFileSync(path.join(c.saved, z));
   const n = b ? b.readUInt16LE(b.length - 12) : 0; must(n === 32, `every piece as a PNG, in a ZIP: ${z} with ${n} pictures`); if (z) fs.copyFileSync(path.join(c.saved, z), `${shots}/pieces.zip`); }
+{ const before = new Set(fs.readdirSync(c.saved)); await c.js('document.getElementById("xRom").click()'); await c.wait(800);
+  const a = fs.readdirSync(c.saved).find((f) => !before.has(f) && f.endsWith('.a26')), b = a && fs.readFileSync(path.join(c.saved, a));
+  must(!!b && b.length % 4096 === 0 && b.length <= 32768 && b[0] === 0x78, `back to the console: ${a}, ${b?.length} bytes, ${await c.js('document.getElementById("xMsg").textContent')}`); if (a) fs.copyFileSync(path.join(c.saved, a), `${shots}/cartridge.a26`); }
 { const before = new Set(fs.readdirSync(c.saved)), { root } = await c.send('DOM.getDocument'), { nodeId } = await c.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file3' });
   await c.send('DOM.setFileInputFiles', { files: fs.readdirSync('samples').filter((f) => f.endsWith('.bin') && !f.startsWith('._')).map((f) => path.resolve('samples', f)), nodeId });
   await c.wait(300); await c.until('!document.body.dataset.busy', 60000); await c.wait(500);

@@ -17,6 +17,7 @@ import { renderGif } from './gif.js';
 import { settingsHash, applyHash } from './settings.js';
 import { zip } from './core/zip.js';
 import { contactSheet } from './core/sheet.js';
+import { buildRom } from './core/rom.js';
 
 const EXAMPLES = EXAMPLE_CARTS;   // put in by the build: [{ id, title, note, link, b64 }]
 const OTHER = 1 << 24;            // in a comparison, bytes of the second file are numbered from here
@@ -243,6 +244,7 @@ function buildTimeline() {
     : mode === 'reg'
       ? `Each frame plays the next ${o.oneChannel ? 3 : 6} bytes as ${o.oneChannel ? 'AUDC0, AUDF0, AUDV0' : 'AUDC0, AUDF0, AUDV0, AUDC1, AUDF1, AUDV1'}. Unused runs are one short rest.`
       : (S.tl.allBytes ? 'The trace found almost no code here, so every byte plays. ' : '') + 'Loads, stores and arithmetic play notes on channel 0; branches, jumps and returns play drums on channel 1; BRK ($00) and NOP rest. Unused runs are one short rest.';
+  $('xRom').disabled = S.busy || mode === 'smp'; $('xRom').title = mode === 'smp' ? 'Samples change the volume several times a TV line; a cartridge made here sets the sound once a frame, so choose the register stream or opcode music' : '';
   S.playByte = -1; updatePlay(0); listing(S.startByte);
 }
 
@@ -352,7 +354,7 @@ function save(filename, blob) {
   msg('Saved ' + filename);
 }
 const base = () => (S.name || 'file').replace(/\.[^.]*$/, '').replace(/[^\w -]+/g, '_');
-const busy = (on) => { S.busy = on; document.body.dataset.busy = on ? '1' : ''; for (const id of ['xVid', 'xGif', 'xPcGif', 'xZip', 'xSheet']) $(id).disabled = on; };
+const busy = (on) => { S.busy = on; document.body.dataset.busy = on ? '1' : ''; for (const id of ['xVid', 'xGif', 'xPcGif', 'xZip', 'xSheet', 'xRom']) $(id).disabled = on || (id === 'xRom' && radio('listen') === 'smp'); };
 
 $('xPng').onclick = () => {
   if (radio('view') === 'watch') { $('wv').toBlob((bl) => save(`${base()} watch ${tvName()}.png`, bl), 'image/png'); return; }
@@ -361,6 +363,12 @@ $('xPng').onclick = () => {
   c.toBlob((bl) => save(`${base()} ${radio('look')} ${tvName()}${S.other ? ' compare' : ''}.png`, bl), 'image/png');
 };
 $('xWav').onclick = () => { const T = S.tl; if (T && T.frames) save(`${base()} ${radio('listen')} ${tvName()}.wav`, new Blob([wav(T.pcm, T.rate)], { type: 'audio/wav' })); };
+$('xRom').onclick = () => {
+  const T = S.tl; if (!T || !T.frames || radio('listen') === 'smp') return;
+  const l = $('wLines').value, r = buildRom(S.f, T, { tv: tvName(), bpl: l === '1' ? 1 : 5, mirror: $('wMir').checked });
+  save(`${base()} ${radio('listen')} ${tvName()}.a26`, new Blob([r.bytes], { type: 'application/octet-stream' }));
+  msg(`Saved a ${r.bytes.length / 1024}K cartridge (${r.scheme}) with ${r.seconds.toFixed(1)} s${r.whole ? ', all of it' : ` of the ${(T.frames / T.fps).toFixed(1)} s`}. It starts again at the end.`);
+};
 $('xJson').onclick = () => {
   const T = S.tl, frames = []; for (let f = 0; f < T.frames; f++) frames.push([...T.regs.subarray(f * 6, f * 6 + 6)]);
   save(`${base()} registers.json`, new Blob([JSON.stringify({ file: S.name, tv: tvName(), fps: T.fps, listen: radio('listen'), remix: radio('listen') === 'smp' ? null : remixSettings(), from: S.f.start + S.startByte, registers: ['AUDC0', 'AUDF0', 'AUDV0', 'AUDC1', 'AUDF1', 'AUDV1'], frames })], { type: 'application/json' }));
