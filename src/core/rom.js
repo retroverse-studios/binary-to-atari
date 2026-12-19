@@ -1,7 +1,7 @@
 // Back to the console: a 2600 cartridge that plays a conversion. It plays the register list
 // (the sound the page makes) and rolls the file's bytes up the screen as TV lines, five bytes a
 // line as COLUBK, COLUPF, PF0, PF1, PF2, the same reading as Watch. It plays the conversion,
-// not the original file. The program is tools/rom/kernel.asm, assembled into rom-kernel.js.
+// not the original file. The program is tools/cartridge/kernel.asm, assembled into rom-kernel.js.
 //
 // Each 4K bank holds the program, a header, one stretch of the tune (5 bytes a frame: both
 // channels' AUDC<<4|AUDV and AUDF, and how many lines the picture rolls) and the TV lines the
