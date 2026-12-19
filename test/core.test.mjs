@@ -199,3 +199,21 @@ test('SECAM has eight colours at PAL\'s rate', () => {
   assert.equal(new Set(PALETTES.secam.u32).size, 8);
   assert.equal(sampleRate('secam'), 31200);
 });
+
+test('the Watch screen: looks, curved glass, smooth scrolling, sprite view and cards', async () => {
+  const { watchPixels } = await import('../src/core/look.js');
+  const { screenPixels, SX, SY } = await import('../src/core/screen.js');
+  const { titleCard, endCard } = await import('../src/core/cards.js');
+  const f = readFile(new Uint8Array(fs.readFileSync('samples/piton.bin'))), pal = PALETTES.ntsc.u32;
+  const P = watchPixels(f, pal, 'ntsc', 2000), Q = watchPixels(f, pal, 'ntsc', 2000, { line: 400.5 });
+  assert.equal(P.px.length, 160 * 193); assert.equal(Q.frac, 0.5);
+  for (const look of ['off', 'scan', 'crt', 'static', 'rf']) {
+    const a = screenPixels(P.px, P.H, { look, frame: 3, cur: 2000 }), b = screenPixels(P.px, P.H, { look, frame: 3, cur: 2000 });
+    assert.equal(a.length, 160 * SX * 192 * SY); assert.deepEqual(a, b, `${look}: the same every time`);
+  }
+  const curved = screenPixels(P.px, P.H, { curve: true, marker: false });
+  assert.equal(curved[0], 0xff000000, 'the corner of curved glass is bezel');
+  const sprite = watchPixels(f, pal, 'ntsc', 2000, { view: 'sprite' }), row = 96 * 160, v = f.bytes[2000];
+  for (let bit = 0; bit < 8; bit++) assert.equal(sprite.px[row + 64 + bit * 4] !== 0xff000000, !!(v & (0x80 >> bit)), 'the middle line is the byte, as a quad-width player');
+  for (const card of [titleCard(pal, 'ntsc', 'piton.bin', 'NTSC OPCODE MUSIC', 0), endCard(pal, 'pal', 0)]) assert.ok(card.px.some((c) => c !== 0xff000000));
+});

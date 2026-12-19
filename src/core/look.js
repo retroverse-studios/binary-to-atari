@@ -156,9 +156,22 @@ export function tvFrame(f, pal, tv, { bgOnly = false, mirror = false, frame = 0 
   return L;
 }
 
-// The rolling picture: TV lines with the line holding byte `cur` in the middle of the screen.
-export function watchPixels(f, pal, tv, cur, { bpl = 5, mirror = false } = {}) {
-  const H = TV[tv].visible, px = new Uint32Array(160 * H), top = Math.floor(Math.max(0, cur) / bpl) - (H >> 1);
-  for (let y = 0; y < H; y++) tvLine(px, y * 160, f.bytes, (top + y) * bpl, bpl, mirror, pal);
-  return px;
+// The rolling picture, a line a step: TV lines (`bpl` bytes each, as tvLine draws them), or in
+// the sprite view one byte a line, drawn as a player at quad width (NUSIZ 7) in the middle of
+// the screen. `line`: the line to put in the middle, which may be part way through a line for
+// smooth scrolling; by default the line holding byte `cur`. Returns H + 1 lines of pixels and
+// how far into the first one the screen starts.
+export function watchPixels(f, pal, tv, cur, { bpl = 5, mirror = false, line = null, view = 'tv', colour = 15 } = {}) {
+  const H = TV[tv].visible, step = view === 'sprite' ? 1 : bpl, b = f.bytes;
+  const pos = line ?? Math.floor(Math.max(0, cur) / step), top = pos - (H >> 1), t0 = Math.floor(top);
+  const px = new Uint32Array(160 * (H + 1)), fg = pal[colour];
+  for (let y = 0; y <= H; y++) {
+    if (view !== 'sprite') { tvLine(px, y * 160, b, (t0 + y) * bpl, bpl, mirror, pal); continue; }
+    const i = t0 + y, row = y * 160;
+    px.fill(BLACK, row, row + 160);
+    if (i < 0 || i >= b.length) continue;
+    const v = b[i], on = f.unused[i] ? 0xff5a5450 : fg;
+    for (let bit = 0; bit < 8; bit++) if (v & (0x80 >> bit)) px.fill(on, row + 64 + bit * 4, row + 68 + bit * 4);
+  }
+  return { px, frac: top - t0, H };
 }

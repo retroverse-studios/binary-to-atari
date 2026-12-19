@@ -179,9 +179,15 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
       <button id="tvAnim">Animate</button>
     </div>
     <div class="row" id="opt-watch" hidden>
-      <label>Lines <select id="wLines"><option value="5">Playfield (5 bytes a line)</option><option value="1">Background (1 byte a line)</option></select></label>
+      <label>Lines <select id="wLines"><option value="5">Playfield (5 bytes a line)</option><option value="1">Background (1 byte a line)</option><option value="sprite">Sprite (1 byte a line, as a player)</option></select></label>
       <label class="chk"><input type="checkbox" id="wMir"> Mirror</label>
-      <label>Screen <select id="wCrt"><option value="off">Clean pixels</option><option value="scan">Scanlines</option><option value="crt" selected>CRT glow</option><option value="static">Poor reception</option></select></label>
+      <label>Screen <select id="wCrt"><option value="off">Clean pixels</option><option value="scan">Scanlines</option><option value="crt" selected>CRT glow</option><option value="static">Poor reception</option><option value="rf">Through the aerial socket</option></select></label>
+    </div>
+    <div class="row" id="opt-watch2" hidden>
+      <label class="chk"><input type="checkbox" id="wSmooth" checked> Smooth scrolling</label>
+      <label class="chk"><input type="checkbox" id="wCurve"> Curved glass</label>
+      <label class="chk"><input type="checkbox" id="wBleed"> Colour bleed</label>
+      <label class="chk"><input type="checkbox" id="wTune"> Channel change at the start</label>
     </div>
     <div class="row" id="cmpOpen">
       <button id="cmp">Compare with another file</button>
@@ -261,6 +267,7 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
       <label>Format <select id="vFmt"><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>
       <label>Length <select id="vLen"><option value="all">All of it</option><option value="60">First minute</option><option value="30">30 seconds</option><option value="10">10 seconds</option></select></label>
       <label>How <select id="vHow"><option value="fast">Fast: draw every frame</option><option value="live">Live: record as it plays</option></select></label>
+      <label class="chk"><input type="checkbox" id="vCards" checked> Title and end cards</label>
       <button id="xVid">Save video</button>
     </div>
     <h3>Watch as a GIF</h3>

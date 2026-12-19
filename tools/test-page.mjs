@@ -45,6 +45,13 @@ must(await c.js('document.getElementById("play").textContent') === 'Stop', 'Play
 await c.js('document.getElementById("play").click()');
 await pick('view', 'watch'); await c.wait(150);
 must(await c.js(lit('wv')) > 500, 'Watch: a picture'); await c.shot(`${shots}/watch.png`);
+for (const [id, v, name] of [['wCrt', 'rf', 'through the aerial'], ['wCurve', true, 'curved glass'], ['wBleed', true, 'colour bleed'], ['wLines', 'sprite', 'the sprite view'], ['wCrt', 'static', 'poor reception']]) {
+  await set(id, v); await c.wait(100);
+  must(await c.js(lit('wv')) > 500, `Watch with ${name}`); await c.shot(`${shots}/watch-${name.replace(/ /g, '-')}.png`);
+}
+for (const [id, v] of [['wCrt', 'crt'], ['wCurve', false], ['wBleed', false], ['wLines', '5']]) await set(id, v);
+await set('wTune', true); await c.js('document.getElementById("play").click()'); await c.wait(300); await c.shot(`${shots}/watch-channel-change.png`);
+must(await c.js(lit('wv')) > 500, 'Watch with a channel change at the start'); await c.js('document.getElementById("play").click()'); await set('wTune', false);
 await pick('view', 'look');
 const before = new Set(fs.readdirSync(c.saved)), msg = () => c.js('document.getElementById("xMsg").textContent');
 for (const id of ['xPng', 'xWav', 'xJson']) { await c.js(`document.getElementById('${id}').click()`); await c.wait(700); }

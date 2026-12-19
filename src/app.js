@@ -10,7 +10,8 @@ import { colourMap, spriteStrip, tvFrame, tvFrameCount, watchPixels } from './co
 import { registerStream, opcodeMusic, MAX_FRAMES } from './core/listen.js';
 import { synth, wav, MIX } from './core/tia.js';
 import { remix, sampleStream } from './core/remix.js';
-import { drawScreen } from './screen.js';
+import { screenPixels, SX, SY } from './core/screen.js';
+import { titleCard, endCard } from './core/cards.js';
 import { videoSupport, renderVideo, recordVideo } from './video.js';
 import { renderGif } from './gif.js';
 import { settingsHash, applyHash } from './settings.js';
@@ -129,7 +130,7 @@ function applyView() {
   $('pcOneBox').hidden = lay !== 'one'; $('pcDimBox').hidden = lay !== 'blend';
   const one = $('pcOne'); one.max = np - 1; if (+one.value > np - 1) one.value = np - 1;
   if (S.f) $('pcOneN').textContent = `${+one.value} of ${np - 1} · $${hex(S.f.pieces[+one.value].base, 4)}`;
-  $('lookModes').hidden = w; $('opt-watch').hidden = !w; $('scr').hidden = w; $('wv').hidden = !w;
+  $('lookModes').hidden = w; $('opt-watch').hidden = !w; $('opt-watch2').hidden = !w; $('scr').hidden = w; $('wv').hidden = !w;
   $('hover').hidden = w; $('watchHint').hidden = !w; $('cmpOpen').hidden = false; $('cmp').hidden = w || !!S.other;
   return w;
 }
@@ -141,7 +142,7 @@ function render() {
   if (!S.f) return;
   $('ssSw').style.background = `rgb(${pal().rgb[+$('ssCol').value]})`;
   const sh = $('ssShift'); sh.max = +$('ssH').value - 1; if (+sh.value > +sh.max) sh.value = sh.max; $('ssShiftN').textContent = sh.value;
-  if (applyView()) { drawWatch($('wv'), nowByte(), 0); return; }
+  if (applyView()) { drawStill($('wv'), nowByte()); return; }
   let L = lookOf(S.f);
   if (S.other) L = compose(L, lookOf(S.other.f, false));
   S.look = L;
@@ -156,11 +157,25 @@ function byteRect(g) {
 }
 
 // ---------- watch ----------
-const small = document.createElement('canvas');
-function drawWatch(canvas, cur, f) {
-  const tv = tvName(), px = watchPixels(S.f, pal().u32, tv, cur, { bpl: +$('wLines').value, mirror: $('wMir').checked });
-  drawScreen(canvas, small, px, TV[tv].visible, $('wCrt').value, f, cur);
+// Puts TIA pixels on a canvas through the chosen screen look.
+function drawPixels(canvas, P, f, cur, still = false, marker = true) {
+  const o = screenPixels(P.px, P.H, { look: $('wCrt').value, curve: $('wCurve').checked, bleed: $('wBleed').checked, tune: $('wTune').checked && !still, frame: f, cur, frac: P.frac, marker });
+  const W = 160 * SX, HH = P.H * SY; if (canvas.width !== W || canvas.height !== HH) { canvas.width = W; canvas.height = HH; }
+  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(o.buffer), W, HH), 0, 0);
 }
+const watchView = () => { const l = $('wLines').value; return l === 'sprite' ? { view: 'sprite', bpl: 1 } : { view: 'tv', bpl: +l }; };
+function watchAt(cur, line = null) { const { view, bpl } = watchView(); return watchPixels(S.f, pal().u32, tvName(), cur, { bpl, view, mirror: $('wMir').checked, colour: +$('ssCol').value, line }); }
+// The line in the middle at frame f. Smooth scrolling averages it over the frames around, so
+// the picture glides instead of jumping a line or two at a time.
+function lineAt(f) {
+  const T = S.tl, { bpl } = watchView(), raw = (k) => Math.floor(Math.max(0, T.marks[Math.max(0, Math.min(T.frames - 1, k)) * 2]) / bpl);
+  if (!$('wSmooth').checked) return raw(f);
+  const key = 'smooth' + bpl;
+  if (!T[key]) { const a = new Float32Array(T.frames), r = 8; for (let k = 0; k < T.frames; k++) { let s = 0; for (let d = -r; d <= r; d++) s += raw(k + d); a[k] = s / (2 * r + 1); } T[key] = a; }
+  return T[key][f];
+}
+function drawWatch(canvas, f) { const cur = S.tl.marks[f * 2]; drawPixels(canvas, watchAt(cur, lineAt(f)), f, cur); }
+function drawStill(canvas, cur) { drawPixels(canvas, watchAt(cur), 0, cur, true); }
 
 // ---------- pointing at the picture ----------
 const ovl = $('ovl');
@@ -285,7 +300,7 @@ function updatePlay(f, t = 0) {
   $('regs').innerHTML = `<span class="h"></span><span class="h">AUDC</span><span class="h">AUDF</span><span class="h">AUDV</span><span>Ch 0</span>${cell(r[0] | 0, 15)}${cell(r[1] | 0, 31)}${cell(r[2] | 0, 15)}<span>Ch 1</span>${cell(r[3] | 0, 15)}${cell(r[4] | 0, 31)}${cell(r[5] | 0, 15)}`;
   if (S.audio) {
     const g = T.marks[f * 2]; S.playByte = g; S.playLen = T.marks[f * 2 + 1];
-    if (radio('view') === 'watch') drawWatch($('wv'), g, f);
+    if (radio('view') === 'watch') drawWatch($('wv'), f);
     else {
       if (S.look && S.look.tv) { const fr = Math.floor(g / S.look.tv.bpf); if (fr !== +$('tvF').value) { $('tvF').value = fr; render(); } }
       else if ($('pcLay').value === 'one' && g >= 0) { const k = pieceIndex(S.f, g); if (k !== +$('pcOne').value) { $('pcOne').value = k; render(); } }
@@ -364,9 +379,20 @@ $('xJson').onclick = () => {
 };
 
 // The frames a video or GIF covers, and a function that draws frame f of them.
-function watchFrames(seconds) {
-  const T = S.tl, frames = seconds ? Math.min(T.frames, Math.round(seconds * T.fps)) : T.frames;
-  return { T, frames, draw: (canvas) => (f) => drawWatch(canvas, T.marks[f * 2], f) };
+// With cards, `lead` frames of title come first and as many of the end card after.
+const LISTEN_NAMES = { reg: 'register stream', ops: 'opcode music', smp: 'samples' };
+function watchFrames(seconds, cardSeconds = 0) {
+  const T = S.tl, n = seconds ? Math.min(T.frames, Math.round(seconds * T.fps)) : T.frames, lead = Math.round(cardSeconds * T.fps);
+  const what = `${TV[tvName()].name} ${LISTEN_NAMES[radio('listen')]}`.toUpperCase();
+  const draw = (canvas) => (f) => {
+    if (f < lead) drawPixels(canvas, titleCard(pal().u32, tvName(), S.name || 'file', what, f >> 2), f, 0, true, false);
+    else if (f >= lead + n) drawPixels(canvas, endCard(pal().u32, tvName(), (f - lead - n) >> 2), f, 0, true, false);
+    else drawWatch(canvas, f - lead);
+  };
+  // the sound, with silence under the cards
+  let pcm = T.pcm.subarray(0, n * T.spf);
+  if (lead) { const p = new Float32Array((n + 2 * lead) * T.spf); p.set(pcm, lead * T.spf); pcm = p; }
+  return { T, frames: n + 2 * lead, draw, pcm };
 }
 
 $('xVid').onclick = async () => {
@@ -374,17 +400,17 @@ $('xVid').onclick = async () => {
   if (!S.tl?.frames) return;
   busy(true);
   const fmt = $('vFmt').value, how = $('vHow').value, len = $('vLen').value === 'all' ? 0 : +$('vLen').value;
-  const { T, frames, draw } = watchFrames(len), canvas = document.createElement('canvas');
-  drawWatch(canvas, T.marks[0], 0);
+  const cards = $('vCards').checked && how === 'fast' ? 2 : 0, { T, frames, draw, pcm } = watchFrames(len, cards), canvas = document.createElement('canvas');
+  drawWatch(canvas, 0);
   const can = await videoSupport(canvas.width, canvas.height, T.fps);
   if (!can[fmt]) { msg(`This browser cannot save ${fmt.toUpperCase()} video. Try the other format.`); busy(false); return; }
   try {
     let blob;
     if (how === 'fast' && can[fmt] === 'fast') {
-      blob = await renderVideo({ format: fmt, canvas, fps: T.fps, frames, draw: draw(canvas), pcm: T.pcm, rate: T.rate, onProgress: (p) => msg(`Making the video… ${Math.round(p * 100)}%`) });
+      blob = await renderVideo({ format: fmt, canvas, fps: T.fps, frames, draw: draw(canvas), pcm, rate: T.rate, onProgress: (p) => msg(`Making the video… ${Math.round(p * 100)}%`) });
     } else {
       if (how === 'fast') msg('This browser cannot draw video quickly, so it records as it plays…');
-      else msg('Recording as it plays… it stops at the end.');
+      else msg('Recording as it plays… it stops at the end.' + ($('vCards').checked ? ' (Cards need the fast way.)' : ''));
       setRadio('view', 'watch');
       const ctx = S.ctx || (S.ctx = new AudioContext()); await ctx.resume();
       blob = await recordVideo({ format: fmt, canvas: $('wv'), fps: T.fps, ctx, seconds: len || 0, start: (dest, done) => start(dest, done) });
@@ -397,10 +423,10 @@ $('xVid').onclick = async () => {
 
 $('xGif').onclick = async () => {
   if (S.busy || !S.tl?.frames) return;
-  const { T, frames, draw } = watchFrames(+$('gLen').value), step = T.fps === 60 ? 3 : 2, canvas = document.createElement('canvas');
+  const { T, frames, draw } = watchFrames(+$('gLen').value, $('vCards').checked ? 1 : 0), step = T.fps === 60 ? 3 : 2, canvas = document.createElement('canvas');
   busy(true);
   try {
-    drawWatch(canvas, T.marks[0], 0);
+    drawWatch(canvas, 0);
     const d = draw(canvas), w = canvas.width / 2, h = canvas.height / 2;
     const blob = await renderGif({ canvas, width: w, height: h, frames: Math.ceil(frames / step), draw: (i) => d(i * step), delay: 1000 * step / T.fps, onProgress: (p) => msg(`Making the GIF… ${Math.round(p * 100)}%`) });
     save(`${base()} watch ${tvName()}.gif`, blob);
@@ -453,7 +479,7 @@ $('play').onclick = () => (S.audio ? stop(true) : start());
 $('fromStart').onclick = () => { S.startByte = 0; buildTimeline(); start(); };
 $('pcLay').addEventListener('input', () => { if ($('pcLay').value !== 'one') stopFlip(); });
 $('pgDelay').addEventListener('input', () => { if (flip) { stopFlip(); $('pcAnim').click(); } });
-for (const id of ['ssShift', 'mark', 'pcLay', 'pcOne', 'pcDim', 'cmLayout', 'ssH', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'tvF', 'wLines', 'wMir', 'wCrt']) $(id).addEventListener('input', render);
+for (const id of ['wSmooth', 'wCurve', 'wBleed', 'wTune', 'ssShift', 'mark', 'pcLay', 'pcOne', 'pcDim', 'cmLayout', 'ssH', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'tvF', 'wLines', 'wMir', 'wCrt']) $(id).addEventListener('input', render);
 for (const el of document.querySelectorAll('input[name=view]')) el.addEventListener('change', () => { render(); if (radio('view') === 'look') { sizeOvl(); drawOvl(); } });
 for (const el of document.querySelectorAll('input[name=look]')) el.addEventListener('change', render);
 for (const el of document.querySelectorAll('input[name=tv]')) el.addEventListener('change', () => { render(); buildTimeline(); });
