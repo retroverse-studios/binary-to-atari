@@ -31,11 +31,28 @@ export const tiaRegister = (a) => (a & 0x1080) === 0 ? a & 0x3f : -1;
 
 const hex = (v, n = 2) => v.toString(16).toUpperCase().padStart(n, '0');
 // The instruction as text, and the TIA register it writes, if any.
+const picture = (v) => Array.from({ length: 8 }, (_, i) => (v & (0x80 >> i) ? '#' : '.')).join('');
+// TIA read registers ($00-$0D), and the RIOT's ports and timer ($280-$297).
+const TIA_READ = ['CXM0P', 'CXM1P', 'CXP0FB', 'CXP1FB', 'CXM0FB', 'CXM1FB', 'CXBLPF', 'CXPPMM', 'INPT0', 'INPT1', 'INPT2', 'INPT3', 'INPT4', 'INPT5'];
+const RIOT = { 0x280: 'SWCHA', 0x281: 'SWACNT', 0x282: 'SWCHB', 0x283: 'SWBCNT', 0x284: 'INTIM', 0x285: 'TIMINT', 0x294: 'TIM1T', 0x295: 'TIM8T', 0x296: 'TIM64T', 0x297: 'T1024T' };
+const WRITERS = /^(ST|SAX|INC|DEC|ASL|LSR|ROL|ROR|DCP|ISC|SLO|RLA|RRA)/;
+// The name of a hardware address, as the console decodes it, or ''.
+export function hardwareName(a, write) {
+  if ((a & 0x1080) === 0) { const r = a & 0x3f; return write ? (TIA[r] ?? '') : (TIA_READ[a & 0x0f] ?? ''); }
+  if ((a & 0x1280) === 0x280) {
+    if (!(a & 4)) return RIOT[0x280 + (a & 3)];                          // the ports
+    if (write) return a & 0x10 ? RIOT[0x294 + (a & 3)] : '';             // setting the timer
+    return RIOT[a & 1 ? 0x285 : 0x284];                                  // reading it
+  }
+  return '';
+}
+
 export function format(f, ins, k) {
   const o = ins.op[k], [m, md] = OPS[o], l = ins.len[k], v = operand(f, ins, k), i = ins.off[k];
+  if (ins.data && ins.data[k]) return { text: `.byte $${hex(o)}  ${picture(o)}`, note: f.unused[i] ? 'unused' : '', data: true };
   if (l < LEN[md]) return { text: '.byte $' + hex(o), note: '' };
   let text = m, note = '';
-  const writes = (a) => { const r = tiaRegister(a); if (r >= 0 && r < TIA.length && /^(ST|SAX)/.test(m)) note = TIA[r]; };
+  const writes = (a) => { const name = md === 'zpy' || md === 'aby' || md === 'izx' || md === 'izy' ? '' : hardwareName(a, WRITERS.test(m)); if (name && (WRITERS.test(m) || /^(LD|BIT|CMP|CP|AND|ORA|EOR|ADC|SBC|LAX)/.test(m))) note = name; };
   switch (md) {
     case 'imm': text += ' #$' + hex(v); break;
     case 'zp': text += ' $' + hex(v); writes(v); break;
@@ -45,7 +62,7 @@ export function format(f, ins, k) {
     case 'izy': text += ' ($' + hex(v) + '),Y'; break;
     case 'rel': text += ' $' + hex((addressOf(f, i) + 2 + ((v << 24) >> 24)) & 0xffff, 4); break;
     case 'abs': text += ' $' + hex(v, 4); writes(v); break;
-    case 'abx': text += ' $' + hex(v, 4) + ',X'; break;
+    case 'abx': text += ' $' + hex(v, 4) + ',X'; writes(v); break;
     case 'aby': text += ' $' + hex(v, 4) + ',Y'; break;
     case 'ind': text += ' ($' + hex(v, 4) + ')'; break;
   }

@@ -1,8 +1,11 @@
 // The page: wires the controls to the reading, picture and sound code in core/.
 import { PALETTES } from './core/tables.js';
 import { TV, samplesPerFrame, sampleRate } from './core/tv.js';
+import { detectScheme } from './core/scheme.js';
 import { readFile, plausibleReset, pieceIndex, addressOf, WINDOW, PIECE } from './core/file.js';
 import { decode, format } from './core/cpu.js';
+import { trace, decodeTraced } from './core/trace.js';
+import { guessSprites } from './core/sprites.js';
 import { colourMap, spriteStrip, tvFrame, tvFrameCount, watchPixels } from './core/look.js';
 import { registerStream, opcodeMusic, MAX_FRAMES } from './core/listen.js';
 import { synth, wav, MIX } from './core/tia.js';
@@ -33,20 +36,20 @@ const S = {
 // ---------- opening a file ----------
 function load(all, name, example = null, { at = 0, win = 0 } = {}) {
   stop();
-  S.all = all; S.name = name; S.example = example; S.hoverByte = -1;
+  S.all = all; S.name = name; S.example = example; S.hoverByte = -1; S.scheme = detectScheme(all);
   $('example').value = example?.id ?? '';
   openWindow(win * PIECE, at);
 }
 
 function openWindow(start, at = 0) {
   stop();
-  S.f = readFile(S.all, start); S.ins = decode(S.f);
+  S.f = readFile(S.all, start, { split: $('split').value, scheme: S.scheme }); S.insAll = decode(S.f); S.tr = trace(S.f); S.insTr = decodeTraced(S.f, S.tr.kind);
   S.startByte = Math.min(at, Math.max(0, S.f.bytes.length - 1));
-  if (S.other) S.other.f = readFile(S.other.all, S.f.start);
+  if (S.other) S.other.f = readFile(S.other.all, S.f.start, { split: S.f.pieces[0].size });
   const f = S.f;
   $('fname').textContent = S.name || 'No file';
   $('fmeta').textContent = `${f.total.toLocaleString()} bytes · ${f.kind}`;
-  $('fnote').innerHTML = '';
+  $('fnote').innerHTML = ''; $('ssNote').textContent = '';
   if (S.example) {
     $('fnote').textContent = S.example.note + ' ';
     if (S.example.link) { const a = document.createElement('a'); a.href = S.example.link; a.textContent = 'About the game'; $('fnote').append(a); }
@@ -56,6 +59,8 @@ function openWindow(start, at = 0) {
     const r = $('winRange'); r.max = Math.ceil((f.total - WINDOW) / PIECE); r.value = f.start === f.total - WINDOW ? r.max : f.start / PIECE;
     windowLabel();
   }
+  let code = 0; for (const k of S.tr.kind) code += k > 0;
+  $('traceNote').textContent = `Following the program from its start address reaches ${code.toLocaleString()} bytes of code (${Math.round(code * 100 / Math.max(1, f.bytes.length))}%). Code reached only through a table of addresses is missed and shows as data.`;
   pieces(); compareLabel(); render(); buildTimeline();
 }
 function windowLabel() {
@@ -73,7 +78,7 @@ function pieces() {
   const f = S.f;
   $('pieces').innerHTML = f.pieces.map((p, k) => {
     let un = 0; for (let i = p.off; i < p.off + p.len; i++) un += f.unused[i];
-    const r = p.reset === undefined ? '<span class="no">short piece</span>'
+    const r = p.reset === undefined ? `<span class="mute">${p.len < p.size ? 'short piece' : 'a slice: no start address'}</span>`
       : plausibleReset(p.reset) ? `<span class="ok">$${hex(p.reset, 4)} plausible</span>` : `<span class="no">$${hex(p.reset, 4)} not a cart start</span>`;
     return `<tr><td>${k}${f.windowed ? ` <span class="mono mute">@$${hex(f.start + p.off, 5)}</span>` : ''}</td><td class="mono">$${hex(p.base, 4)} · ${p.len} B</td><td class="mono">${r}</td><td>${Math.round(un * 100 / p.len)}%</td></tr>`;
   }).join('');
@@ -83,7 +88,7 @@ function pieces() {
 async function openOther(file) {
   if (!file) return;
   const all = new Uint8Array(await file.arrayBuffer());
-  S.other = { all, name: file.name, f: readFile(all, S.f.start) };
+  S.other = { all, name: file.name, f: readFile(all, S.f.start, { split: S.f.pieces[0].size }) };
   setRadio('view', 'look'); compareLabel(); render();
 }
 function compareLabel() {
@@ -96,9 +101,9 @@ function compareLabel() {
 
 // ---------- look ----------
 function lookOf(f, main = true, { mode = radio('look'), ...over } = {}) {
-  const p = pal().u32, pc = { pieces: $('pcLay').value, one: +$('pcOne').value, dimShared: $('pcDim').checked, ...over };
+  const p = pal().u32, pc = { pieces: $('pcLay').value, one: +$('pcOne').value, dimShared: $('pcDim').checked, kind: main ? S.tr.kind : null, mark: $('mark').value, ...over };
   if (mode === 'cm') return colourMap(f, p, { layout: $('cmLayout').value, ...pc });
-  if (mode === 'ss') return spriteStrip(f, p, { height: +$('ssH').value, flip: $('ssFlip').checked, wide: $('ssWide').checked, colour: +$('ssCol').value, ...pc });
+  if (mode === 'ss') return spriteStrip(f, p, { height: +$('ssH').value, shift: +$('ssShift').value, flip: $('ssFlip').checked, wide: $('ssWide').checked, colour: +$('ssCol').value, ...pc });
   const bgOnly = $('tvBg').checked, K = tvFrameCount(f, tvName(), bgOnly), fr = $('tvF');
   if (main) { fr.max = K - 1; if (+fr.value > K - 1) fr.value = K - 1; $('tvFn').textContent = `${+fr.value + 1} of ${K}`; }
   return tvFrame(f, p, tvName(), { bgOnly, mirror: $('tvMir').checked, frame: +fr.value });
@@ -120,7 +125,7 @@ function applyView() {
   const w = radio('view') === 'watch', mode = radio('look');
   for (const m of ['cm', 'ss', 'tv']) $('opt-' + m).hidden = w || m !== mode;
   const np = S.f ? S.f.pieces.length : 1, lay = $('pcLay').value;
-  $('opt-pc').hidden = w || mode === 'tv' || np < 2;
+  $('opt-pc').hidden = w || mode === 'tv' || np < 2; $('opt-mark').hidden = w || mode === 'tv';
   $('pcOneBox').hidden = lay !== 'one'; $('pcDimBox').hidden = lay !== 'blend';
   const one = $('pcOne'); one.max = np - 1; if (+one.value > np - 1) one.value = np - 1;
   if (S.f) $('pcOneN').textContent = `${+one.value} of ${np - 1} · $${hex(S.f.pieces[+one.value].base, 4)}`;
@@ -128,11 +133,14 @@ function applyView() {
   $('hover').hidden = w; $('watchHint').hidden = !w; $('cmpOpen').hidden = false; $('cmp').hidden = w || !!S.other;
   return w;
 }
+// The instruction list the listing shows: traced, or every byte as an instruction.
+const insL = () => ($('listWhat').value === 'all' ? S.insAll : S.insTr);
 const nowByte = () => (S.audio && S.playByte >= 0 ? S.playByte : S.startByte);
 
 function render() {
   if (!S.f) return;
   $('ssSw').style.background = `rgb(${pal().rgb[+$('ssCol').value]})`;
+  const sh = $('ssShift'); sh.max = +$('ssH').value - 1; if (+sh.value > +sh.max) sh.value = sh.max; $('ssShiftN').textContent = sh.value;
   if (applyView()) { drawWatch($('wv'), nowByte(), 0); return; }
   let L = lookOf(S.f);
   if (S.other) L = compose(L, lookOf(S.other.f, false));
@@ -177,7 +185,7 @@ function showByte(g) {
   const theirs = g >= OTHER, i = theirs ? g - OTHER : g, f = theirs ? S.other.f : S.f;
   const v = f.bytes[i], k = pieceIndex(f, i), off = f.start + i;
   let t = `${theirs ? S.other.name + ': ' : ''}offset $${hex(off, 5)} · piece ${k}, address $${hex(addressOf(f, i), 4)} · value $${hex(v)} (${v.toString(2).padStart(8, '0')}) · colour $${hex(v & 0xfe)}${f.unused[i] ? ' · unused run' : ''}`;
-  if (!theirs) { const x = format(f, S.ins, S.ins.at[i]); t += ` · ${x.text}${x.note ? ' ; ' + x.note : ''}`; }
+  if (!theirs) { const x = format(f, insL(), insL().at[i]); t += ` · ${x.text}${x.note ? ' ; ' + x.note : ''}`; }
   if (!theirs && $('pcLay').value === 'blend' && radio('look') !== 'tv' && f.pieces.length > 1) {
     const j = i - f.pieces[k].off; t += ` · blended; at this place each piece holds ${f.pieces.filter((p) => j < p.len).map((p) => '$' + hex(f.bytes[p.off + j])).join(' ')}`;
   }
@@ -185,11 +193,22 @@ function showByte(g) {
   $('hover').textContent = t;
 }
 function listing(g) {
-  const f = S.f, ins = S.ins; if (!f || !f.bytes.length) { $('listing').textContent = ''; return; }
-  const k = ins.at[g >= 0 ? g : S.startByte] ?? 0, from = Math.max(0, k - 5), to = Math.min(ins.count, from + 15), out = [];
-  for (let j = from; j < to; j++) {
-    const i = ins.off[j], l = ins.len[j], x = format(f, ins, j), bytes = [...f.bytes.subarray(i, i + l)].map((v) => hex(v)).join(' ');
-    out.push(`<div class="${j === k ? 'cur' : ''}${x.note ? ' tia' : ''}">${hex(addressOf(f, i), 4)}  ${bytes.padEnd(9)} ${x.text.padEnd(16)}${x.note ? '; ' + x.note : ''}</div>`);
+  const f = S.f, ins = insL(); if (!f || !f.bytes.length) { $('listing').textContent = ''; return; }
+  const k = ins.at[g >= 0 ? g : S.startByte] ?? 0, out = [];
+  // A run of unused data bytes is one line.
+  const quiet = (j) => ins.data && ins.data[j] && f.unused[ins.off[j]];
+  const sameRun = (a, b) => quiet(a) && quiet(b) && f.bytes[ins.off[a]] === f.bytes[ins.off[b]];
+  let from = k;
+  for (let back = 0; back < 5 && from > 0; back++) { from--; while (from > 0 && sameRun(from - 1, from)) from--; }
+  for (let j = from; j < ins.count && out.length < 15; j++) {
+    const i = ins.off[j], l = ins.len[j], x = format(f, ins, j);
+    if (quiet(j)) {
+      let e = j; while (e + 1 < ins.count && sameRun(j, e + 1)) e++;
+      out.push(`<div class="data${k >= j && k <= e ? ' cur' : ''}">${hex(addressOf(f, i), 4)}  ${ins.off[e] + ins.len[e] - i} bytes of $${hex(f.bytes[i])}: unused</div>`);
+      j = e; continue;
+    }
+    const bytes = [...f.bytes.subarray(i, i + l)].map((v) => hex(v)).join(' ');
+    out.push(`<div class="${j === k ? 'cur' : ''}${x.note && !x.data ? ' tia' : ''}${x.data ? ' data' : ''}">${hex(addressOf(f, i), 4)}  ${bytes.padEnd(9)} ${x.text.padEnd(16)}${x.note && !x.data ? '; ' + x.note : ''}</div>`);
   }
   $('listing').innerHTML = out.join('');
 }
@@ -214,8 +233,9 @@ function buildTimeline() {
     $('lsAbout').textContent = `Each frame plays the next ${one ? 3 : 6} bytes as ${one ? 'AUDC0, AUDF0, AUDV0' : 'AUDC0, AUDF0, AUDV0, AUDC1, AUDF1, AUDV1'}. Unused runs are one short rest.`;
   } else {
     const step = +$('opsStep').value; $('opsStepN').textContent = step;
-    tl = opcodeMusic(f, S.ins, { from: S.startByte, step });
-    $('lsAbout').textContent = 'Loads, stores and arithmetic play notes on channel 0; branches, jumps and returns play drums on channel 1; BRK ($00) and NOP rest. Unused runs are one short rest.';
+    const code = $('opsWhat').value === 'code' && S.tr.entries >= 16;
+    tl = opcodeMusic(f, code ? S.insTr : S.insAll, { from: S.startByte, step });
+    $('lsAbout').textContent = ($('opsWhat').value === 'code' && !code ? 'The trace found almost no code here, so every byte plays. ' : '') + 'Loads, stores and arithmetic play notes on channel 0; branches, jumps and returns play drums on channel 1; BRK ($00) and NOP rest. Unused runs are one short rest.';
   }
   const r = remixSettings(), beat = mode === 'ops' ? +$('opsStep').value : 6;
   tl = remix(tl, { ...r, beat, clock: sampleRate(tv), maxFrames: MAX_FRAMES });
@@ -271,7 +291,7 @@ function updatePlay(f, t = 0) {
       else if ($('pcLay').value === 'one' && g >= 0) { const k = pieceIndex(S.f, g); if (k !== +$('pcOne').value) { $('pcOne').value = k; render(); } }
       drawOvl();
     }
-    if (f % 4 === 0) { listing(g); const x = format(S.f, S.ins, S.ins.at[g]); $('nowOp').textContent = `$${hex(addressOf(S.f, g), 4)}  ${x.text}${x.note ? ' ; ' + x.note : ''}`; }
+    if (f % 4 === 0) { listing(g); const x = format(S.f, insL(), insL().at[g]); $('nowOp').textContent = `$${hex(addressOf(S.f, g), 4)}  ${x.text}${x.note ? ' ; ' + x.note : ''}`; }
   }
   scope(f);
 }
@@ -295,6 +315,22 @@ $('tvAnim').onclick = () => {
     anim = requestAnimationFrame(step);
   };
   anim = requestAnimationFrame(step);
+};
+
+// ---------- guessing the sprite height ----------
+function setHeight(h) {
+  const sel = $('ssH');
+  if (![...sel.options].some((o) => +o.value === h)) {
+    const o = document.createElement('option'); o.value = o.textContent = h;
+    const after = [...sel.options].find((x) => +x.value > h); sel.insertBefore(o, after ?? null);
+  }
+  sel.value = h;
+}
+$('ssGuess').onclick = () => {
+  const g = guessSprites(S.f, S.tr.kind);
+  if (!g) { $('ssNote').textContent = ('Nothing in the data repeats clearly enough to guess a height. Try the heights in the list.'); return; }
+  setHeight(g.height); $('ssShift').value = g.shift; render();
+  $('ssNote').textContent = (`The data seems to repeat every ${g.height} bytes, so the columns are ${g.height} tall, starting at byte ${g.shift} of each piece. It is a guess: try twice or half the height too.`);
 };
 
 // ---------- flipping through the pieces ----------
@@ -376,7 +412,7 @@ $('xGif').onclick = async () => {
 $('xPcGif').onclick = async () => {
   if (S.busy || !S.f) return;
   const f = S.f, mode = radio('look') === 'ss' ? 'ss' : 'cm';
-  const Ls = f.pieces.map((_, k) => lookOf(f, false, { mode, pieces: 'one', one: k }));
+  const Ls = f.pieces.map((_, k) => lookOf(f, false, { mode, pieces: 'one', one: k, kind: S.tr.kind }));
   const W = Math.max(...Ls.map((L) => L.w * L.sx)), H = Math.max(...Ls.map((L) => L.h)), k = Math.max(1, Math.floor(512 / Math.max(W, H)));
   const canvas = document.createElement('canvas'), tmp = document.createElement('canvas'); canvas.width = W * k; canvas.height = H * k;
   const x = canvas.getContext('2d');
@@ -411,17 +447,19 @@ addEventListener('drop', (e) => { e.preventDefault(); openFile(e.dataTransfer.fi
 for (const ex of EXAMPLES) { const o = document.createElement('option'); o.value = ex.id; o.textContent = ex.title; $('example').append(o); }
 $('example').onchange = (e) => { if (e.target.value) openExample(e.target.value); };
 $('winRange').addEventListener('input', windowLabel);
+$('split').addEventListener('input', () => openWindow(S.f.start, S.startByte));
 $('winRange').addEventListener('change', () => openWindow(+$('winRange').value * PIECE));
 $('play').onclick = () => (S.audio ? stop(true) : start());
 $('fromStart').onclick = () => { S.startByte = 0; buildTimeline(); start(); };
 $('pcLay').addEventListener('input', () => { if ($('pcLay').value !== 'one') stopFlip(); });
 $('pgDelay').addEventListener('input', () => { if (flip) { stopFlip(); $('pcAnim').click(); } });
-for (const id of ['pcLay', 'pcOne', 'pcDim', 'cmLayout', 'ssH', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'tvF', 'wLines', 'wMir', 'wCrt']) $(id).addEventListener('input', render);
+for (const id of ['ssShift', 'mark', 'pcLay', 'pcOne', 'pcDim', 'cmLayout', 'ssH', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'tvF', 'wLines', 'wMir', 'wCrt']) $(id).addEventListener('input', render);
 for (const el of document.querySelectorAll('input[name=view]')) el.addEventListener('change', () => { render(); if (radio('view') === 'look') { sizeOvl(); drawOvl(); } });
 for (const el of document.querySelectorAll('input[name=look]')) el.addEventListener('change', render);
 for (const el of document.querySelectorAll('input[name=tv]')) el.addEventListener('change', () => { render(); buildTimeline(); });
 for (const el of document.querySelectorAll('input[name=listen]')) el.addEventListener('change', buildTimeline);
-for (const id of ['regHold', 'regOne', 'opsStep', 'smpLines', 'smpBoth', 'rTempo', 'rSwing', 'rTrans', 'rScale', 'rDrums']) $(id).addEventListener('input', buildTimeline);
+$('listWhat').addEventListener('input', () => listing(S.startByte));
+for (const id of ['opsWhat', 'regHold', 'regOne', 'opsStep', 'smpLines', 'smpBoth', 'rTempo', 'rSwing', 'rTrans', 'rScale', 'rDrums']) $(id).addEventListener('input', buildTimeline);
 $('rReset').onclick = () => { $('rTempo').value = 100; $('rSwing').value = 0; $('rTrans').value = 0; $('rScale').value = 'as'; $('rDrums').checked = true; buildTimeline(); };
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $('bezel').requestFullscreen?.());
 document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; sizeOvl(); drawOvl(); });

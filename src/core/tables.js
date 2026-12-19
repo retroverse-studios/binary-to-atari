@@ -4,7 +4,7 @@
 import paletteModule from '6502.ts/lib/machine/stella/tia/palette.js';
 import instructionModule from '6502.ts/lib/machine/cpu/Instruction.js';
 
-const { NTSC, PAL } = paletteModule.NTSC ? paletteModule : paletteModule.default;
+const { NTSC, PAL, SECAM } = paletteModule.NTSC ? paletteModule : paletteModule.default;
 const Instruction = instructionModule.opcodes ? instructionModule : instructionModule.default;
 
 // 128 colours each. 6502.ts packs them as 0xAABBGGRR, which is what an ImageData wants.
@@ -17,7 +17,7 @@ const palette = (t) => {
   }
   return { u32, rgb };
 };
-export const PALETTES = { ntsc: palette(NTSC), pal: palette(PAL) };
+export const PALETTES = { ntsc: palette(NTSC), pal: palette(PAL), secam: palette(SECAM) };
 
 // For each opcode byte: [mnemonic, addressing mode].
 const MODES = ['imp', 'imm', 'zp', 'abs', 'ind', 'rel', 'zpx', 'abx', 'izx', 'zpy', 'aby', 'izy'];

@@ -52,12 +52,24 @@ const mix = (cs) => {
   const n = cs.length; return (0xff000000 | (Math.round(b / n) << 16) | (Math.round(g / n) << 8) | Math.round(r / n)) >>> 0;
 };
 const dim = (c) => (((c >>> 2) & 0x3f3f3f) | 0xff000000) >>> 0;
+
+// Marking code and data (kind: from trace.js, 0 data, 1 and 2 code). 'tint' mixes each cell
+// with blue for code and amber for data; 'data' dims the code so pictures and tables stand out.
+const BLUE = 0xffd57b3a, AMBER = 0xff3da3e8;
+const blend2 = (a, b) => mix([a, b]);
+function marked(c, g, kind, mark, unused) {
+  if (!kind || mark === 'none' || unused) return c;
+  const code = kind[g] > 0;
+  if (mark === 'tint') return blend2(c, code ? BLUE : AMBER);
+  if (mark === 'data' && code) return dim(dim(c) | 0x00202020);
+  return c;
+}
 const same = (vs) => vs.every((v) => v === vs[0]);
 
 // One cell a byte, in the colour a colour register would show: palette entry byte >> 1.
 // A blend shows each cell in the average of the pieces' colours; with `dimShared`, cells where
 // every piece holds the same byte are dimmed, so what differs between banks stands out.
-export function colourMap(f, pal, { layout = 'hil', pieces = 'row', one = 0, dimShared = false } = {}) {
+export function colourMap(f, pal, { layout = 'hil', pieces = 'row', one = 0, dimShared = false, kind = null, mark = 'none' } = {}) {
   const b = f.bytes, S = shown(f, pieces, one);
   const lay = S.ks.map((k) => {
     const p = f.pieces[k];
@@ -72,7 +84,7 @@ export function colourMap(f, pal, { layout = 'hil', pieces = 'row', one = 0, dim
     const p = f.pieces[k], [ox, oy] = A.pos[j];
     for (let i = 0; i < p.len; i++) {
       const [x, y] = lay[j].at(i), g = p.off + i;
-      if (!S.blend) { put(L, ox + x, oy + y, pal[b[g] >> 1], g); cell(L, g, ox + x, oy + y, 1, 1); continue; }
+      if (!S.blend) { put(L, ox + x, oy + y, marked(pal[b[g] >> 1], g, kind, mark, f.unused[g]), g); cell(L, g, ox + x, oy + y, 1, 1); continue; }
       const vs = column(f, i), c = mix(vs.map((v) => pal[v >> 1]));
       put(L, ox + x, oy + y, dimShared && same(vs) ? dim(c) : c, g);
       for (const q of f.pieces) if (i < q.len) cell(L, q.off + i, ox + x, oy + y, 1, 1);
@@ -83,9 +95,11 @@ export function colourMap(f, pal, { layout = 'hil', pieces = 'row', one = 0, dim
 
 // Each byte a row of 8 pixels, bit 7 on the left, as GRP0 draws it; columns of `height` bytes.
 // A blend lights each pixel by how many pieces have that bit set.
-export function spriteStrip(f, pal, { height = 128, flip = false, wide = true, colour = 15, pieces = 'row', one = 0, dimShared = false } = {}) {
+export function spriteStrip(f, pal, { height = 128, flip = false, wide = true, colour = 15, pieces = 'row', one = 0, dimShared = false, kind = null, mark = 'none', shift = 0 } = {}) {
   const b = f.bytes, bw = wide ? 2 : 1, cw = 8 * bw, gap = 2, fg = pal[colour], dimc = 0xff5a5450, S = shown(f, pieces, one);
-  const lay = S.ks.map((k) => { const nc = Math.ceil(f.pieces[k].len / height); return { w: nc * (cw + gap) - gap, h: height }; });
+  // shift: the byte of each piece where a column starts, so a table of sprites can line up.
+  const pad = (height - (shift % height)) % height;
+  const lay = S.ks.map((k) => { const nc = Math.ceil((f.pieces[k].len + pad) / height); return { w: nc * (cw + gap) - gap, h: height }; });
   const budget = pieces === 'grid' ? lay[0].w * S.cols + 10 * (S.cols - 1) : Math.max(lay[0].w, 1100);
   const A = arrange(lay.map((l) => l.w), lay.map((l) => l.h), 10, budget);
   const L = picture(A.W, A.H, 1, b.length); L.px.fill(0xff0b0908);
@@ -94,8 +108,8 @@ export function spriteStrip(f, pal, { height = 128, flip = false, wide = true, c
   S.ks.forEach((k, j) => {
     const p = f.pieces[k], [ox, oy] = A.pos[j];
     for (let i = 0; i < p.len; i++) {
-      const c = Math.floor(i / height); let r = i % height;
-      if (flip) r = Math.min(height, p.len - c * height) - 1 - r;
+      const q = i + pad, c = Math.floor(q / height); let r = q % height;
+      if (flip) r = pad ? height - 1 - r : Math.min(height, p.len - c * height) - 1 - r;
       const g = p.off + i, v = b[g], x0 = ox + c * (cw + gap), y = oy + r;
       if (S.blend) {
         const vs = column(f, i), dull = dimShared && same(vs);
@@ -106,7 +120,7 @@ export function spriteStrip(f, pal, { height = 128, flip = false, wide = true, c
         for (const q of f.pieces) if (i < q.len) cell(L, q.off + i, x0, y, cw, 1);
         continue;
       }
-      const on = f.unused[g] ? dimc : fg;
+      const on = f.unused[g] ? dimc : !kind || mark === 'none' ? fg : mark === 'tint' ? (kind[g] ? BLUE : fg) : kind[g] ? dimc : fg;
       for (let bit = 0; bit < 8; bit++) for (let q = 0; q < bw; q++) put(L, x0 + bit * bw + q, y, v & (0x80 >> bit) ? on : BLACK, g);
       cell(L, g, x0, y, cw, 1);
     }

@@ -50,6 +50,7 @@ export function opcodeMusic(f, ins, { from = 0, step = 4, maxFrames = MAX_FRAMES
   let c0 = [12, 0, 0], c1 = [0, 0, 0], fade = 2;
   for (let k = Math.max(0, ins.at[from]); k < ins.count && !L.full(); k++) {
     const i = ins.off[k];
+    if (ins.data && ins.data[k]) continue;     // a traced list: data does not play
     if (f.unused[i]) {
       while (k + 1 < ins.count && f.unused[ins.off[k + 1]]) k++;
       c0[2] = 0; c1[2] = 0;

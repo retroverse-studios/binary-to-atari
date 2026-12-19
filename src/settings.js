@@ -1,6 +1,6 @@
 // The settings a link can carry, in the part of the address after #. Never the file: only
 // which example cart is open, if one is, and the byte to play from.
-const CONTROLS = ['pcLay', 'pcOne', 'pcDim', 'pgDelay', 'cmLayout', 'ssH', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'wLines', 'wMir', 'wCrt', 'regHold', 'regOne', 'opsStep', 'smpLines', 'smpBoth', 'rTempo', 'rSwing', 'rTrans', 'rScale', 'rDrums', 'vFmt', 'vLen', 'vHow', 'gLen'];
+const CONTROLS = ['split', 'pcLay', 'pcOne', 'pcDim', 'pgDelay', 'cmLayout', 'ssH', 'ssShift', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'wLines', 'wMir', 'wCrt', 'regHold', 'regOne', 'opsStep', 'opsWhat', 'listWhat', 'mark', 'smpLines', 'smpBoth', 'rTempo', 'rSwing', 'rTrans', 'rScale', 'rDrums', 'vFmt', 'vLen', 'vHow', 'gLen'];
 const RADIOS = ['tv', 'view', 'look', 'listen'];
 
 export function settingsHash(extra = {}) {
@@ -19,7 +19,10 @@ export function applyHash(hash) {
     if (!q.has(id)) continue;
     const e = document.getElementById(id), v = q.get(id);
     if (e.type === 'checkbox') e.checked = v === '1';
-    else if (e.tagName === 'SELECT') { if ([...e.options].some((o) => o.value === v)) e.value = v; }
+    else if (e.tagName === 'SELECT') {
+      if (id === 'ssH' && /^\d+$/.test(v) && +v >= 1 && +v <= 256 && ![...e.options].some((o) => o.value === v)) { const o = document.createElement('option'); o.value = o.textContent = v; e.append(o); }
+      if ([...e.options].some((o) => o.value === v)) e.value = v;
+    }
     else e.value = v;
   }
   return { ex: q.get('ex'), at: q.has('at') ? Math.max(0, parseInt(q.get('at'), 10) || 0) : 0, win: q.has('win') ? Math.max(0, parseInt(q.get('win'), 10) || 0) : 0 };

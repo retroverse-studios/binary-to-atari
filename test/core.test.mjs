@@ -18,7 +18,7 @@ const files = { sample: 'samples/sample-cart.bin', rom: 'samples/still-life.bin'
 
 for (const [key, path] of Object.entries(files)) {
   test(`${path} gives what the prototype gave`, () => {
-    const f = readFile(new Uint8Array(fs.readFileSync(path))), ins = decode(f);
+    const f = readFile(new Uint8Array(fs.readFileSync(path)), 0, { split: 4096 }), ins = decode(f);   // the prototype cut every file in 4K pieces
     for (const tv of ['ntsc', 'pal']) {
       const pal = PALETTES[tv].u32;
       for (const [m, tl] of [['reg', registerStream(f)], ['ops', opcodeMusic(f, ins)]]) {
@@ -156,4 +156,46 @@ test('samples: each byte is two 4-bit volumes', async () => {
   assert.ok(s.pcm[0] > 0.5 && s.pcm[2] < 0, 'loud, then silent');
   const hi = sampleStream(f, { lines: 1, both: false, spf: 524, MIX });
   assert.equal(hi.pcm.length, 3 * 2);
+});
+
+test('cartridge schemes: 3E carts are read in 2K slices, the last always in view', async () => {
+  const { detectScheme } = await import('../src/core/scheme.js');
+  const ls = new Uint8Array(fs.readFileSync('samples/last-spur.bin')), dd = new Uint8Array(fs.readFileSync('samples/dot-and-dash.bin'));
+  assert.equal(detectScheme(ls), '3E'); assert.equal(detectScheme(new Uint8Array(fs.readFileSync('samples/still-life.bin'))), '3E');
+  assert.equal(detectScheme(dd), 'F8'); assert.equal(detectScheme(new Uint8Array(fs.readFileSync('samples/piton.bin'))), '4K');
+  assert.equal(detectScheme(new Uint8Array(300000)), 'raw');
+  const f = readFile(ls);
+  assert.equal(f.pieces.length, 32); assert.equal(f.pieces[0].base, 0xF000); assert.equal(f.pieces[31].base, 0xF800);
+  assert.equal(f.pieces[0].reset, undefined, 'a slice that swaps has no start address');
+  assert.ok(plausibleReset(f.pieces[31].reset), 'the last slice has the start address');
+  assert.equal(addressOf(f, 31 * 2048 + 5), 0xF805);
+  assert.equal(readFile(ls, 0, { split: 4096 }).pieces.length, 16, 'the visitor can still choose 4K pieces');
+});
+
+test('tracing finds code from the start address, and the rest is data', async () => {
+  const { trace, decodeTraced, CODE } = await import('../src/core/trace.js');
+  const f = readFile(new Uint8Array(fs.readFileSync('samples/sample-cart.bin'))), t = trace(f);
+  const reset = f.bytes[4092] | (f.bytes[4093] << 8);
+  assert.equal(t.kind[reset & 0xfff], CODE, 'the start is code');
+  assert.equal(t.kind[0xF600 & 0xfff], 0, 'the digit pictures are data');
+  const ins = decodeTraced(f, t.kind);
+  assert.equal(ins.off[ins.at[reset & 0xfff]], reset & 0xfff);
+  assert.equal(ins.data[ins.at[0x600]], 1);
+  const T = opcodeMusic(f, ins);
+  for (let fr = 0; fr < T.frames; fr++) { const g = T.marks[fr * 2]; if (!f.unused[g]) assert.ok(t.kind[g] === CODE, 'only code plays'); }
+});
+
+test('a guess at the sprite height', async () => {
+  const { guessSprites } = await import('../src/core/sprites.js');
+  const b = new Uint8Array(4096); b.fill(0xEA, 0, 1000);
+  for (let k = 0; k < 40; k++) b.set([0, 0x18, 0x3c, 0x7e, 0xff, 0x7e, 0x3c, 0x18, 0x24, 0x42, 0x81, 0], 1000 + k * 12);
+  const g = guessSprites(readFile(b));
+  assert.equal(g.height, 12); assert.equal(g.shift, 1000 % 12, 'columns start where each sprite starts');
+  const r = new Uint8Array(32768).map((_, i) => (Math.imul(i, 2654435761) >>> 13) & 255);
+  assert.equal(guessSprites(readFile(r)), null, 'random bytes repeat at no height');
+});
+
+test('SECAM has eight colours at PAL\'s rate', () => {
+  assert.equal(new Set(PALETTES.secam.u32).size, 8);
+  assert.equal(sampleRate('secam'), 31200);
 });

@@ -27,6 +27,14 @@ for (const [mode, name] of [['smp', 'samples'], ['reg', 'register stream'], ['op
   must(/frames/.test(await c.js('document.getElementById("ptime").textContent')), `Listen, ${name}: ${await c.js('document.getElementById("ptime").textContent')}`);
 }
 const ptime = () => c.js('document.getElementById("ptime").textContent'), set = (id, v) => c.js(`(() => { const e = document.getElementById('${id}'); if (e.type === 'checkbox') e.checked = ${JSON.stringify(v)}; else e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')); })()`);
+const traced = await ptime(); await set('opsWhat', 'all'); const every = await ptime(); await set('opsWhat', 'code');
+must(parseFloat(traced.split(' of ')[1]) < parseFloat(every.split(' of ')[1]), `opcode music plays only the code the trace reaches (${traced.split(' · ')[0]}; every byte ${every.split(' · ')[0]})`);
+{ const r = await c.js('(() => { const r = document.getElementById("ovl").getBoundingClientRect(); return [r.left + r.width * 0.7, r.top + r.height * 0.3]; })()'); await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r[0], y: r[1] }); await c.wait(150); }
+must(/bytes of code/.test(await c.js('document.getElementById("traceNote").textContent')) && await c.js('document.querySelectorAll("#listing .data").length') > 0, 'the listing shows data as data: ' + await c.js('document.getElementById("traceNote").textContent.slice(0, 80)'));
+await pick('look', 'ss'); await c.js('document.getElementById("ssGuess").click()'); await c.wait(200);
+must(/repeat every|Nothing in the data/.test(await c.js('document.getElementById("ssNote").textContent')), 'guess the sprite height: ' + await c.js('document.getElementById("ssNote").textContent.slice(0, 70)'));
+await pick('look', 'cm');
+await pick('tv', 'secam'); await c.wait(200); must(await c.js(lit('cv')) > 300 && /31,200|frames/.test(await ptime()), 'SECAM: a picture and sound'); await c.shot(`${shots}/secam.png`); await pick('tv', 'ntsc'); await c.wait(200);
 const plain = await ptime(); await set('rTempo', '200'); const fast = await ptime();
 must(parseFloat(fast.split(' of ')[1]) < parseFloat(plain.split(' of ')[1]) * 0.6, `remix: tempo 200% is shorter (${plain.split(' · ')[0]} → ${fast.split(' · ')[0]})`);
 await set('rSwing', '40'); await set('rTrans', '5'); await set('rScale', 'major'); await set('rDrums', false);
@@ -69,11 +77,15 @@ for (const look of ['cm', 'ss']) {
   }
 }
 await pick('look', 'cm');
+must(/3E: 2K slices/.test(await c.js('document.getElementById("fmeta").textContent')) && await c.js('document.querySelectorAll("#pieces tr").length') === 32, 'Last Spur is read as 3E, in 32 slices of 2K');
+await set('split', '4096'); must(await c.js('document.querySelectorAll("#pieces tr").length') === 16, 'and in 4K pieces when asked'); await set('split', 'auto');
 const beforePg = new Set(fs.readdirSync(c.saved));
 await c.js('document.getElementById("xPcGif").click()'); await c.wait(200); await c.until('!document.body.dataset.busy', 60000);
 const pg = fs.readdirSync(c.saved).find((f) => !beforePg.has(f) && f.endsWith('pieces ntsc.gif'));
 must(pg && fs.readFileSync(path.join(c.saved, pg)).toString('latin1', 0, 6) === 'GIF89a', 'it saves a GIF of the pieces: ' + pg); if (pg) fs.copyFileSync(path.join(c.saved, pg), `${shots}/pieces.gif`);
 await c.js(`(() => { const s = document.getElementById('pcLay'); s.value = 'row'; s.dispatchEvent(new Event('input')); })()`);
+for (const m of ['tint', 'data']) { await set('mark', m); must(await c.js(lit('cv')) > 300, `code and data ${m}`); await c.shot(`${shots}/mark-${m}.png`, true); }
+await set('mark', 'none');
 const big = path.join(c.saved, '../big.bin'); fs.writeFileSync(big, Buffer.from(Array.from({ length: 300000 }, (_, i) => (i * 37) ^ (i >> 9))));
 await c.choose(big); await c.wait(600);
 must(await c.js('!document.getElementById("winRow").hidden'), 'a 300,000-byte file shows the window slider');
