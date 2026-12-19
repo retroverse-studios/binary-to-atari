@@ -61,3 +61,13 @@ The model noticed that the MIT muxers for MP4 and WebM are now deprecated in fav
 The model split the code into `src/core/` (no page code) and the page. To be sure the split changed nothing, it ran the first prototype in Chrome, recorded a fingerprint of every picture, register list and sound for the sample cart and *Still Life*, in NTSC and PAL, and made the new core match all of them. Then it added the window, examples, compare, fast video, GIF, full screen, keys and the settings link, and grew the browser test to try each one.
 
 The test found two of the model's own mistakes. The video button only locked once the browser had said what it could encode, so a second click could start a second video. And sliding the window to the end stopped 992 bytes short of the end of the file, because windows snapped to 4K steps; the last window now ends at the end of the file.
+
+## 19 December 2026, later: document pages and big carts
+
+Michael asked for the spec, journal and AI statement as pages of the site, like his other sites. They are made with landing-kit from the markdown, in the tool's woodgrain look, and the page's footer now links them instead of GitHub. The tool page keeps its styles inline, so the copy people download still works on its own; its links to the document pages use the full address for the same reason.
+
+He asked about big cartridges, whose colour map is many small squares, one for each 4K piece. Could they be squared up 3 × 3 or 4 × 4, blended into one image, shown a page at a time, or flipped through as an animated GIF? He also asked whether TV frames already did the blending. It does not: TV frames reads the whole file as a run of screens in order, about four to a 4K piece.
+
+All four became options under **Pieces**: in a row (as before), square grid, one at a time (with a slider and a Flip through button, following the sound while it plays), and blended into one. A blended colour map averages the pieces' colours; a blended sprite strip lights a pixel more brightly the more pieces have that bit set. A switch dims the bytes that every piece shares, so what differs between banks stands out. A new save makes a GIF with one frame per piece. One PNG per piece, in a ZIP, went into Future work.
+
+He also wondered about remixing the sound into an instrumental by changing the rhythm or the pitch, perhaps as a separate tool. The model suggested keeping simple remix options (tempo, transpose, scale, swing, which voices play) in Listen, and leaving a mixer with several tracks to a separate tool. Both went into Future work, as a suggestion for him to decide.

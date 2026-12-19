@@ -97,6 +97,17 @@ There are three ways to look, and each reads the bytes the way one part of the T
 
 **TV frames.** Each line takes 5 bytes: COLUBK, COLUPF, PF0, PF1, PF2. The playfield follows the TIA's bit order (PF0 bits 4 to 7, PF1 bits 7 to 0, PF2 bits 0 to 7), each bit 4 pixels wide, and the right half repeats or mirrors the left (a **Mirror** switch, like CTRLPF bit 0). A frame of 192 lines uses 960 bytes, so a 4 KB ROM makes about 4 frames. A **Background only** option uses 1 byte a line (COLUBK alone) and makes about 21 frames from 4 KB. Pixels are drawn wider than tall, close to how a TV shows them.
 
+**Pieces.** A file of more than one piece can lay them out four ways, for the colour map and the sprite strip:
+
+| Pieces | What it shows |
+| --- | --- |
+| In a row | Every piece side by side, up to 8 across (the default) |
+| Square grid | Every piece in a square: 8 pieces 3 × 3, 16 pieces 4 × 4, so a PNG of a big cart comes out square |
+| One at a time | One piece, picked with a slider or flipped through like slides; while sound plays it follows the piece being heard |
+| Blended into one | Every piece drawn on top of the others. In the colour map each cell takes the average of the pieces' colours; in the sprite strip a pixel is brighter the more pieces have that bit set. **Dim what every piece shares** darkens the bytes that are the same in every piece, so what differs between banks stands out, such as each bank's copy of the bank-switching code |
+
+TV frames already reads the file as a run of screens, so these do not apply to it. A **Pieces as a GIF** save makes one frame per piece, at ¼, ½ or 1 second each.
+
 **Playhead.** While sound plays, a marker in the picture shows the bytes being heard. In the colour map and sprite strip it outlines the cells; in TV frames it moves to the frame that holds them.
 
 **Hover and click.** Pointing at any cell shows its offset, its address as the console would see it (for example $F3A2 in bank 2), its value in hex and binary, and the instruction that starts there. Clicking a cell plays from that byte.
@@ -215,6 +226,7 @@ The built page carries every bundled package's licence text, as Title Cart's bui
 The prototype from the first session is now packaged the way Title Cart is: one page built from `page/` and `src/`, with WAV export, the licence notices and the no-network rule (19 December 2026). What remains of v1 is below.
 
 1. **v1, the page.** Done on 19 December 2026: the core split out of the page code into `src/core/` (checked against the first prototype's outputs), the 64 KB window, the settings link, example carts, compare, fast MP4 and WebM, GIF, full screen and keys. Left: trying it in Firefox and Safari, and Michael's own use.
+   The spec, journal and AI statement became pages of the site, made with landing-kit, and the piece layouts above were added (19 December 2026).
 2. **v2, deeper reading and a CLI.** Items from Future work, starting with the tracing disassembler and the CLI.
 
 ## Future work
@@ -238,12 +250,14 @@ Ideas for v2 and later, roughly in order of value.
 **Sound**
 
 - **More scales and voices.** A choice of scale (major, minor, blues), and other mappings from instructions to sound.
+- **Remix.** Make the sound more like music without losing the file: tempo, transpose, a choice of scale, swing, and which voices play (notes, drums, both). Kept on the page as Listen options. A mixer with several tracks, where the file is one part of an arrangement, is a different tool, perhaps one that hands its result to Cartwright's Music tab.
 - **Better tuning.** Use TIAtune-style tuning for more in-tune notes.
 - **A third Listen mode.** Treat each byte as one sample of 4-bit volume (the trick 2600 games use for digitised speech) for a harsher, raw sound.
 
 **Output and tooling**
 
 - **CLI.** `binary-to-atari look|listen|watch rom.bin` writing PNG, WAV and MP4 (via ffmpeg), for single files or a whole folder.
+- **Every piece as its own PNG.** One PNG for each 4 KB piece, saved together as a ZIP.
 - **Contact sheet.** One image with the colour map or sprite strip of every ROM in a folder, for comparing a collection at a glance.
 - **Back to the console.** Save the register list as a 2600 ROM that plays the sound and shows the colour map, to run on a Harmony or UnoCart. This plays the conversion, not the original file.
 

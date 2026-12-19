@@ -8,11 +8,12 @@ Some people in the Atari 2600 scene would rather not use or support things made 
 - **Code.** Wrote all of it: the page, its build, the tests, the video and GIF export, and the TIA sound code, which is a port of 6502.ts's own.
 - **Sample cart.** Wrote the made-up 4K sample cartridge and drew its ship, face, runner and digit graphics, as code.
 - **Text.** Wrote the page, the README and this file.
+- **Site.** Made the pages of the site that show the spec, the journal and this file, using the studio's landing-kit tool.
 - **Research.** Searched for existing tools and for clashes with the name.
 
 ## What I did
 
-I had the idea of turning a program into a picture and a sound, and chose to make it about the Atari 2600 only: any file, seen and heard the way a 2600 would show and play it. I chose the name and the tagline, asked for the third view (Watch) and the CRT looks, and ruled out running the file in an emulator, since plenty of emulators already play ROMs. [`JOURNAL.md`](JOURNAL.md) records the decisions as they happen.
+I had the idea of turning a program into a picture and a sound, and chose to make it about the Atari 2600 only: any file, seen and heard the way a 2600 would show and play it. I chose the name and the tagline, asked for the third view (Watch) and the CRT looks, suggested the square grid, blended and one-piece-at-a-time layouts for big cartridges, and ruled out running the file in an emulator, since plenty of emulators already play ROMs. [`JOURNAL.md`](JOURNAL.md) records the decisions as they happen.
 
 ## What AI did not make
 
@@ -30,7 +31,7 @@ The page carries no one else's ROMs. Its example carts are my own published game
 
 I check the work by using it: opening files in the page, looking at the pictures and listening to the sound. I do not review the code line by line; the automated checks below do that job.
 
-`make test` does two things. First it checks the core: that every picture, register list and sound it makes for the sample cart and *Still Life* is the same, number for number, as the first prototype made in the browser, and a few rules besides (the TIA ignores bit 0 of a colour; the same file always gives the same sound). Then it opens the finished page in Chrome with no window, the way someone who downloaded it would. There it tries every view and every example cart, a 300 KB file through the window, a comparison, the keys and the settings link, and saves every kind of file. It also checks that the page asks the network for nothing, and that the browser refuses when the page is told to send something.
+`make test` does two things. First it checks the core: that every picture, register list and sound it makes for the sample cart and *Still Life* is the same, number for number, as the first prototype made in the browser, and a few rules besides (the TIA ignores bit 0 of a colour; the same file always gives the same sound). Then it opens the finished page in Chrome with no window, the way someone who downloaded it would. There it tries every view and every example cart, a 300 KB file through the window, a comparison, the keys and the settings link, and saves every kind of file. It also checks that the page asks the network for nothing, that the browser refuses when the page is told to send something, and that the page and the document pages fit a phone screen without scrolling sideways. Last, it checks that the document pages are up to date with their markdown and that every link between pages reaches its page.
 
 The TIA sound code was compared with 6502.ts's source, line by line, by a model, and the opcode table is taken from 6502.ts when the page is built. The browser test runs in Chrome only; Firefox and Safari have not been tried by a program.
 

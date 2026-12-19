@@ -52,6 +52,22 @@ for (const ex of examples) {
   await c.js(`(() => { const s = document.getElementById('example'); s.value = '${ex}'; s.dispatchEvent(new Event('change')); })()`); await c.wait(300);
   must(await c.js(lit('cv')) > 500, `example ${ex}: ${await c.js('document.getElementById("fmeta").textContent')}`);
 }
+await c.js(`(() => { const s = document.getElementById('example'); s.value = 'last-spur'; s.dispatchEvent(new Event('change')); })()`); await c.wait(300);
+must(await c.js('!document.getElementById("opt-pc").hidden'), 'a cart of many pieces offers the piece layouts');
+for (const look of ['cm', 'ss']) {
+  await pick('look', look);
+  for (const lay of ['row', 'grid', 'one', 'blend']) {
+    await c.js(`(() => { const s = document.getElementById('pcLay'); s.value = '${lay}'; s.dispatchEvent(new Event('input')); })()`); await c.wait(250);
+    const [w, h] = await c.js('[document.getElementById("cv").width, document.getElementById("cv").height]');
+    must(await c.js(lit('cv')) > 300, `${look} with the pieces ${lay}: ${w} x ${h}`); await c.shot(`${shots}/pieces-${look}-${lay}.png`, true);
+  }
+}
+await pick('look', 'cm');
+const beforePg = new Set(fs.readdirSync(c.saved));
+await c.js('document.getElementById("xPcGif").click()'); await c.wait(200); await c.until('!document.body.dataset.busy', 60000);
+const pg = fs.readdirSync(c.saved).find((f) => !beforePg.has(f) && f.endsWith('pieces ntsc.gif'));
+must(pg && fs.readFileSync(path.join(c.saved, pg)).toString('latin1', 0, 6) === 'GIF89a', 'it saves a GIF of the pieces: ' + pg); if (pg) fs.copyFileSync(path.join(c.saved, pg), `${shots}/pieces.gif`);
+await c.js(`(() => { const s = document.getElementById('pcLay'); s.value = 'row'; s.dispatchEvent(new Event('input')); })()`);
 const big = path.join(c.saved, '../big.bin'); fs.writeFileSync(big, Buffer.from(Array.from({ length: 300000 }, (_, i) => (i * 37) ^ (i >> 9))));
 await c.choose(big); await c.wait(600);
 must(await c.js('!document.getElementById("winRow").hidden'), 'a 300,000-byte file shows the window slider');
@@ -79,4 +95,13 @@ if (file) {
 must(await c.js(`fetch('http://127.0.0.1:9/', { method: 'POST', body: 'x' }).then(() => 'sent', (e) => 'stopped')`) === 'stopped' && c.errors.some((e) => /Content Security Policy/.test(e)), 'told to send something, the browser refuses');
 const out = c.asked.filter((u) => !/^(file|blob|data):/.test(u) && !u.startsWith('http://127.0.0.1:9/')); must(!out.length, 'nothing was asked of the network ' + out.join(' '));
 const other = c.errors.filter((e) => !/Content Security Policy|Failed to fetch/.test(e)); must(!other.length, 'no errors ' + other.join(' '));
-await c.close(); process.exit(bad ? 1 : 0);
+await c.close();
+// The tool and the document pages on a phone: nothing may hang over the side.
+const phone = await chrome('about:blank', { width: 390, height: 844, mobile: true });
+for (const name of ['index', 'spec', 'journal', 'ai-use']) {
+  await phone.send('Page.navigate', { url: pathToFileURL(path.resolve(`site/${name}.html`)).href }); await phone.wait(700);
+  const wide = await phone.js('[...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest("table, pre")).map((e) => e.tagName + "." + e.className).slice(0, 4).join(" ")');
+  must(await phone.js('document.documentElement.scrollWidth <= innerWidth') && !wide, `${name}.html fits a phone ${wide}`);
+  await phone.shot(`${shots}/phone-${name}.png`);
+}
+await phone.close(); process.exit(bad ? 1 : 0);

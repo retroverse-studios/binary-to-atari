@@ -95,3 +95,27 @@ test('the same file and settings always give the same sound', () => {
   const f = readFile(new Uint8Array(fs.readFileSync('samples/piton.bin'))), tl = registerStream(f, { hold: 2 });
   assert.equal(hash(synth(tl.regs, tl.frames, 524)), hash(synth(tl.regs, tl.frames, 524)));
 });
+
+test('pieces in a row, in a square grid, one at a time, and blended', () => {
+  const pal = PALETTES.ntsc.u32, all = new Uint8Array(8 * 4096);
+  for (let k = 0; k < 8; k++) for (let i = 0; i < 4096; i++) all[k * 4096 + i] = i < 2048 ? i & 0xff : (i * 7 + k * 31) & 0xff;
+  const f = readFile(all);
+  assert.equal(f.pieces.length, 8);
+  const row = colourMap(f, pal), grid = colourMap(f, pal, { pieces: 'grid' });
+  assert.deepEqual([row.w, row.h], [4 * 64 + 6, 2 * 64 + 2], 'eight pieces in a row: four across, two down');
+  assert.deepEqual([grid.w, grid.h], [3 * 64 + 4, 3 * 64 + 4], 'eight pieces in a grid: three by three');
+  const one = colourMap(f, pal, { pieces: 'one', one: 5 });
+  assert.deepEqual([one.w, one.h], [64, 64]);
+  assert.equal(one.rect[(5 * 4096) * 4], 0, 'the first byte of piece 5 is drawn');
+  assert.equal(one.rect[0], -1, 'piece 0 is not');
+  const blend = colourMap(f, pal, { pieces: 'blend' }), dimmed = colourMap(f, pal, { pieces: 'blend', dimShared: true });
+  assert.deepEqual([blend.w, blend.h], [64, 64]);
+  const [x, y] = hilbert(64, 100); assert.equal(blend.px[y * 64 + x], pal[100 >> 1], 'a byte every piece shares keeps its colour');
+  assert.notEqual(dimmed.px[y * 64 + x], blend.px[y * 64 + x], 'and is dimmed when asked');
+  const [x2, y2] = hilbert(64, 3000); assert.equal(dimmed.px[y2 * 64 + x2], blend.px[y2 * 64 + x2], 'a byte that differs is not dimmed');
+  assert.equal(blend.rect[(7 * 4096 + 3000) * 4], x2, 'every piece\'s byte points at the blended cell');
+  const ss = spriteStrip(f, pal, { pieces: 'blend', height: 128 });
+  assert.equal(ss.w, 32 * 18 - 2, 'a blended sprite strip is one piece wide');
+  const sg = spriteStrip(f, pal, { pieces: 'grid' });
+  assert.equal(sg.w, 3 * (32 * 18 - 2) + 20, 'a sprite strip grid is three pieces wide');
+});

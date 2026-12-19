@@ -50,6 +50,7 @@ main{max-width:1240px;margin:0 auto;padding:18px 16px 40px;display:grid;grid-tem
 .fileline b{font-size:20px}
 .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:10px 0}
 .row label.chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.row .inl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 .row input[type=range]{accent-color:var(--acc);width:140px}
 #winRange{width:min(420px,100%)}
@@ -149,6 +150,11 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
       <label>Layout <select id="cmLayout"><option value="hil">Hilbert curve</option><option value="rows">Rows of 64</option></select></label>
       <span class="hint" style="margin:0">Each byte is one cell; bit 0 is ignored, as on the console.</span>
     </div>
+    <div class="row" id="opt-pc">
+      <label>Pieces <select id="pcLay"><option value="row">In a row</option><option value="grid">Square grid</option><option value="one">One at a time</option><option value="blend">Blended into one</option></select></label>
+      <span id="pcOneBox" class="inl" hidden><input type="range" id="pcOne" min="0" max="0" value="0" aria-label="Which piece"> <span id="pcOneN" class="mono"></span> <button id="pcAnim">Flip through</button></span>
+      <label class="chk" id="pcDimBox" hidden><input type="checkbox" id="pcDim"> Dim what every piece shares</label>
+    </div>
     <div class="row" id="opt-ss" hidden>
       <label>Column <select id="ssH"><option>8</option><option>16</option><option>32</option><option>64</option><option selected>128</option><option>256</option></select> bytes</label>
       <label class="chk"><input type="checkbox" id="ssFlip"> Flip</label>
@@ -231,6 +237,12 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
       <button id="xGif">Save GIF</button>
     </div>
     <p class="hint">Videos and GIFs start from the byte you are playing from, with the Watch and Listen settings above.</p>
+    <h3 style="margin-top:18px">Pieces as a GIF</h3>
+    <div class="exp">
+      <label>Each piece <select id="pgDelay"><option value="250">¼ second</option><option value="500" selected>½ second</option><option value="1000">1 second</option></select></label>
+      <button id="xPcGif">Save GIF</button>
+    </div>
+    <p class="hint">One frame for each 4 KB piece, in the colour map or sprite strip as set above.</p>
     <h3 style="margin-top:18px">These settings as a link</h3>
     <div class="exp"><button id="xLink">Copy link</button><span class="hint" style="margin:0">The link carries the settings, never your file.</span></div>
     <p class="hint" id="xMsg" role="status"></p>
@@ -255,6 +267,7 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
         <h3>Watch</h3>
         <p>The bytes roll up a TV screen as they play. The line in the middle, marked at both edges, is the one you hear. Pick a screen look from clean pixels to poor reception, and save it as a video or a GIF.</p>
         <p><b>NTSC or PAL</b> sets the colours, the frame rate and the sound chip's clock. A cartridge does not say which it was made for, so the choice is yours.</p>
+        <p><a href="https://binary-to-atari.retroverse.studio/spec.html">The design</a> goes into each reading in detail.</p>
       </div>
     </div>
   </section>
@@ -262,7 +275,7 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
 
 <footer><div class="in">
   <p>A <a href="https://retroverse.studio/">Retroverse Studios</a> tool. The colours, the opcode table and the TIA sound code come from <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner; the sound is a port of its PCMChannel. Tuning and drum settings follow Cartwright's Music tab. The example carts are Retroverse Studios' own games.</p>
-  <p>Made with the help of generative AI models, under my direction. <a href="https://github.com/retroverse-studios/binary-to-atari/blob/main/AI-USE.md">How AI was used</a> · <a href="https://github.com/retroverse-studios/binary-to-atari">Source on GitHub</a> (MIT) · More at <a href="https://2600.retroverse.studio/">2600.retroverse.studio</a></p>
+  <p>Made with the help of generative AI models, under my direction. <a href="https://binary-to-atari.retroverse.studio/ai-use.html">How AI is used</a> · <a href="https://binary-to-atari.retroverse.studio/journal.html">The journal</a> · <a href="https://binary-to-atari.retroverse.studio/spec.html">The design</a> · <a href="https://github.com/retroverse-studios/binary-to-atari">Source on GitHub</a> (MIT) · More at <a href="https://2600.retroverse.studio/">2600.retroverse.studio</a></p>
   <details><summary>Licences of the parts in this page</summary><pre>/*NOTICES*/</pre></details>
 </div></footer>
 

@@ -1,0 +1,62 @@
+/* Binary to Atari: the document pages (spec, journal, AI statement).
+   The tool page keeps its styles inline so the downloaded copy works alone;
+   these use the same woodgrain, ribs and colours. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#efe8dd, #15110e); --card: light-dark(#fffaf2, #1f1915);
+  --ink: light-dark(#1b1410, #efe7da); --mute: light-dark(#6b5d50, #a89a8a);
+  --line: light-dark(#d9ccbb, #3a2f27); --acc: #e4572e; --acc2: light-dark(#b83d1a, #ff8a5c);
+  --pix: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; }
+a { color: var(--acc2); }
+h1, h2, h3 { font-family: var(--pix); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+code, kbd, pre { font-family: var(--pix); font-size: 0.86em; }
+.in { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+
+/* the woodgrain bar */
+.bar { background: repeating-linear-gradient(90deg, #5d3820 0 7px, #6e4325 7px 15px, #7a4b2a 15px 19px, #64391f 19px 27px); color: #f6eee2; }
+.bar .in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
+.bar a { color: #fff6e8; text-decoration: none; }
+.bar .home { font: 700 1.25rem var(--pix); text-shadow: 2px 2px 0 #2a170b; }
+.bar nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 0.95rem; }
+.bar nav a { color: #f3dcc0; min-height: 44px; display: inline-flex; align-items: center; }
+.bar nav a:hover { color: #fff; text-decoration: underline; }
+.ribs { height: 14px; background: repeating-linear-gradient(0deg, #0d0b0a 0 2px, #262220 2px 4px); }
+
+/* documents made by landing-kit */
+.doc-head { border-bottom: 1px solid var(--line); background: var(--card); }
+.doc-head h1 { margin: 0; padding: 32px 0 24px; font-size: clamp(1.7rem, 4vw, 2.5rem); }
+.doc-wrap { padding-top: 16px; padding-bottom: 50px; }
+.doc-wrap.has-toc { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; align-items: start; }
+.doc { max-width: 780px; }
+.doc h2 { font-size: 1.3rem; margin: 1.8em 0 0.5em; color: var(--acc2); }
+.doc h3 { font-size: 1.05rem; margin: 1.4em 0 0.4em; }
+.doc li { margin: 0.25em 0; }
+.doc img { max-width: 100%; height: auto; background: #fff; border-radius: 8px; border: 1px solid var(--line); }
+.doc table { border-collapse: collapse; width: 100%; font-size: 0.92rem; margin: 1em 0; display: block; overflow-x: auto; }
+.doc th, .doc td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+.doc th { background: var(--card); }
+.doc pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; }
+.doc blockquote { margin: 1em 0; padding: 0.2em 1em; border-left: 4px solid var(--acc); color: var(--mute); }
+.toc { position: sticky; top: 12px; font-size: 0.9rem; padding-top: 1.6em; }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.35em 0; }
+.toc a { color: var(--mute); text-decoration: none; }
+.toc a:hover { color: var(--acc2); }
+
+footer { border-top: 1px solid var(--line); color: var(--mute); font-size: 0.9rem; }
+footer .in { padding-top: 18px; padding-bottom: 32px; }
+
+@media (max-width: 860px) {
+  .doc-wrap.has-toc { display: block; }
+  .toc { position: static; padding-top: 0; }
+}
+@media print {
+  html { color-scheme: light; }
+  body { background: #fff; color: #000; }
+  .bar, .toc, footer { display: none; }
+  .doc-head { background: none; }
+  a { color: #000; }
+}

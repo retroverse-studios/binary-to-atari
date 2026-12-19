@@ -1,0 +1,8 @@
+{
+  "repo": "https://github.com/retroverse-studios/binary-to-atari",
+  "pages": [
+    { "from": "docs/spec.md", "to": "spec.html", "toc": 2, "description": "The design of Binary to Atari: how a file becomes a 2600 picture, TIA sound and a rolling TV screen." },
+    { "from": "AI-USE.md", "to": "ai-use.html" },
+    { "from": "JOURNAL.md", "to": "journal.html" }
+  ]
+}

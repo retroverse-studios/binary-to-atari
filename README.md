@@ -14,6 +14,7 @@ You need Node.
 make          # site/index.html, and site/binary-to-atari.html to download
 make test     # checks the core, then tries every view and every save in Chrome
 make serve    # http://localhost:8601
+make pages    # the spec, journal and AI statement as pages of the site (needs ../landing-kit and pandoc)
 ```
 
 | Path | What it is |

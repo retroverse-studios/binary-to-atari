@@ -33,37 +33,80 @@ function arrange(ws, hs, gap, budget) {
   return { pos, W, H: y + rowH };
 }
 
+// Which pieces a picture shows, and how many sit side by side. `pieces`:
+//   row    all of them, up to 8 across (the first prototype's layout)
+//   grid   all of them in a square: 4 pieces 2 x 2, 8 pieces 3 x 3, 16 pieces 4 x 4
+//   one    only piece `one`
+//   blend  every piece drawn on top of the others, as one picture the size of a piece
+function shown(f, pieces, one) {
+  const np = f.pieces.length;
+  if (pieces === 'one') return { ks: [Math.min(Math.max(0, one), np - 1)], cols: 1 };
+  if (pieces === 'blend') return { ks: [0], cols: 1, blend: np > 1 };
+  return { ks: f.pieces.map((_, k) => k), cols: pieces === 'grid' ? Math.ceil(Math.sqrt(np)) : np <= 4 ? np : np <= 8 ? 4 : 8 };
+}
+
+// For a blend: the bytes at offset i of every piece that is long enough.
+const column = (f, i) => f.pieces.filter((p) => i < p.len).map((p) => f.bytes[p.off + i]);
+const mix = (cs) => {
+  let r = 0, g = 0, b = 0; for (const c of cs) { r += c & 255; g += (c >>> 8) & 255; b += (c >>> 16) & 255; }
+  const n = cs.length; return (0xff000000 | (Math.round(b / n) << 16) | (Math.round(g / n) << 8) | Math.round(r / n)) >>> 0;
+};
+const dim = (c) => (((c >>> 2) & 0x3f3f3f) | 0xff000000) >>> 0;
+const same = (vs) => vs.every((v) => v === vs[0]);
+
 // One cell a byte, in the colour a colour register would show: palette entry byte >> 1.
-export function colourMap(f, pal, { layout = 'hil' } = {}) {
-  const b = f.bytes;
-  const lay = f.pieces.map((p) => {
+// A blend shows each cell in the average of the pieces' colours; with `dimShared`, cells where
+// every piece holds the same byte are dimmed, so what differs between banks stands out.
+export function colourMap(f, pal, { layout = 'hil', pieces = 'row', one = 0, dimShared = false } = {}) {
+  const b = f.bytes, S = shown(f, pieces, one);
+  const lay = S.ks.map((k) => {
+    const p = f.pieces[k];
     if (layout !== 'hil') return { w: 64, h: Math.ceil(p.len / 64), at: (i) => [i % 64, Math.floor(i / 64)] };
     let s = 1; while (4 * s * s <= p.len) s *= 2;       // the largest square that fits, stacked
     const bl = s * s;
     return { w: s, h: s * Math.ceil(p.len / bl), at: (i) => { const [x, y] = hilbert(s, i % bl); return [x, y + s * Math.floor(i / bl)]; } };
   });
-  const np = f.pieces.length, cols = np <= 4 ? np : np <= 8 ? 4 : 8;
-  const A = arrange(lay.map((l) => l.w), lay.map((l) => l.h), 2, lay[0].w * cols + 2 * (cols - 1));
+  const A = arrange(lay.map((l) => l.w), lay.map((l) => l.h), 2, lay[0].w * S.cols + 2 * (S.cols - 1));
   const L = picture(A.W, A.H, 1, b.length);
-  f.pieces.forEach((p, k) => {
-    const [ox, oy] = A.pos[k];
-    for (let i = 0; i < p.len; i++) { const [x, y] = lay[k].at(i), g = p.off + i; put(L, ox + x, oy + y, pal[b[g] >> 1], g); cell(L, g, ox + x, oy + y, 1, 1); }
+  S.ks.forEach((k, j) => {
+    const p = f.pieces[k], [ox, oy] = A.pos[j];
+    for (let i = 0; i < p.len; i++) {
+      const [x, y] = lay[j].at(i), g = p.off + i;
+      if (!S.blend) { put(L, ox + x, oy + y, pal[b[g] >> 1], g); cell(L, g, ox + x, oy + y, 1, 1); continue; }
+      const vs = column(f, i), c = mix(vs.map((v) => pal[v >> 1]));
+      put(L, ox + x, oy + y, dimShared && same(vs) ? dim(c) : c, g);
+      for (const q of f.pieces) if (i < q.len) cell(L, q.off + i, ox + x, oy + y, 1, 1);
+    }
   });
   return L;
 }
 
 // Each byte a row of 8 pixels, bit 7 on the left, as GRP0 draws it; columns of `height` bytes.
-export function spriteStrip(f, pal, { height = 128, flip = false, wide = true, colour = 15 } = {}) {
-  const b = f.bytes, bw = wide ? 2 : 1, cw = 8 * bw, gap = 2, fg = pal[colour], dim = 0xff5a5450;
-  const lay = f.pieces.map((p) => { const nc = Math.ceil(p.len / height); return { w: nc * (cw + gap) - gap, h: height }; });
-  const A = arrange(lay.map((l) => l.w), lay.map((l) => l.h), 10, Math.max(lay[0].w, 1100));
+// A blend lights each pixel by how many pieces have that bit set.
+export function spriteStrip(f, pal, { height = 128, flip = false, wide = true, colour = 15, pieces = 'row', one = 0, dimShared = false } = {}) {
+  const b = f.bytes, bw = wide ? 2 : 1, cw = 8 * bw, gap = 2, fg = pal[colour], dimc = 0xff5a5450, S = shown(f, pieces, one);
+  const lay = S.ks.map((k) => { const nc = Math.ceil(f.pieces[k].len / height); return { w: nc * (cw + gap) - gap, h: height }; });
+  const budget = pieces === 'grid' ? lay[0].w * S.cols + 10 * (S.cols - 1) : Math.max(lay[0].w, 1100);
+  const A = arrange(lay.map((l) => l.w), lay.map((l) => l.h), 10, budget);
   const L = picture(A.W, A.H, 1, b.length); L.px.fill(0xff0b0908);
-  f.pieces.forEach((p, k) => {
-    const [ox, oy] = A.pos[k];
+  const np = f.pieces.length, shades = Array.from({ length: np + 1 }, (_, n) => mix([...Array(np - n).fill(BLACK), ...Array(n).fill(fg)]));
+  const shade = (n, of) => (of === np ? shades[n] : mix([...Array(of - n).fill(BLACK), ...Array(n).fill(fg)]));
+  S.ks.forEach((k, j) => {
+    const p = f.pieces[k], [ox, oy] = A.pos[j];
     for (let i = 0; i < p.len; i++) {
       const c = Math.floor(i / height); let r = i % height;
       if (flip) r = Math.min(height, p.len - c * height) - 1 - r;
-      const g = p.off + i, v = b[g], x0 = ox + c * (cw + gap), y = oy + r, on = f.unused[g] ? dim : fg;
+      const g = p.off + i, v = b[g], x0 = ox + c * (cw + gap), y = oy + r;
+      if (S.blend) {
+        const vs = column(f, i), dull = dimShared && same(vs);
+        for (let bit = 0; bit < 8; bit++) {
+          const n = vs.reduce((t, u) => t + !!(u & (0x80 >> bit)), 0), col = n ? (dull ? dim(shade(n, vs.length)) : shade(n, vs.length)) : BLACK;
+          for (let q = 0; q < bw; q++) put(L, x0 + bit * bw + q, y, col, g);
+        }
+        for (const q of f.pieces) if (i < q.len) cell(L, q.off + i, x0, y, cw, 1);
+        continue;
+      }
+      const on = f.unused[g] ? dimc : fg;
       for (let bit = 0; bit < 8; bit++) for (let q = 0; q < bw; q++) put(L, x0 + bit * bw + q, y, v & (0x80 >> bit) ? on : BLACK, g);
       cell(L, g, x0, y, cw, 1);
     }

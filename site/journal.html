@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal · Binary to Atari</title>
+<meta name="description" content="What was asked, what came back, what was turned down and why, in the order it happened. Newest at the bottom. Michael's words are shortened and tidied; where they are in quotation marks, only…">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="page-journal">
+<header class="bar"><div class="in">
+  <a class="home" href="index.html">Binary to Atari</a>
+  <nav><a href="index.html">Open a file</a><a href="spec.html">The design</a><a href="journal.html">Journal</a><a href="ai-use.html">How AI is used</a></nav>
+</div><div class="ribs"></div></header>
+<div class="doc-head"><div class="in">
+  <h1>Journal</h1>
+  
+</div></div>
+<main class="in doc-wrap">
+  
+  <article class="doc">
+<p>What was asked, what came back, what was turned down and why, in the order it happened. Newest at the bottom. Michael's words are shortened and tidied; where they are in quotation marks, only spelling and slips are changed. "The model" is the generative AI model in the session. This is the raw material for a <code>MAKING-OF.md</code> later.</p>
+<p>The full record of each session is kept on Michael's machine in <code>journal-raw/</code>, which is not in git.</p>
+<h2 id="2026-12-19-session-1-on-the-web-the-idea-the-spec-and-a-prototype">2026-12-19, session 1 (on the web): the idea, the spec and a prototype</h2>
+<h3 id="1-two-ideas">1. Two ideas</h3>
+<p>Michael asked whether anything turns a program into a picture, and into sound, each in two forms: a raw reading of the bytes, and the bytes used as a seed for an image or music generator. The model found the raw forms well covered (binvis.io, arbvis, Audacity's raw import, Executable Animator) and the seed forms mostly unexplored. It suggested the Atari 2600 as a lens: a 4K cart fills a 64 × 64 grid, the console's palette colours it, and the TIA sound registers can play it.</p>
+<h3 id="2-atari-only">2. Atari only</h3>
+<p>Michael: "Actually I think that is the unique, how would your binary (mostly cart ROMs initially) look and sound on an Atari." The model agreed and dropped the generic version. It found that none of the existing tools could be imported (no licence, or no library), and listed building blocks instead. The seed versions were parked.</p>
+<h3 id="3-a-web-page-not-a-script">3. A web page, not a script</h3>
+<p>The model first proposed a Python package and CLI. Michael wanted a web page people could drop a ROM on, and pointed at Hack Kit, Title Cart and Cartwright. The model switched the core to JavaScript, since 6502.ts and those repos already are, wrote the brief and spec, and built a prototype page with Look (colour map, sprite strip, TV frames) and Listen (register stream, opcode music). It found that <code>$FF</code> padding plays at full volume and made unused runs into short rests.</p>
+<h3 id="4-files-not-claudeai">4. Files, not claude.ai</h3>
+<p>Michael was annoyed that the spec and page lived inside claude.ai: "this is not useful and makes it difficult to take elsewhere and iterate in Claude Code CLI." The model packed everything as plain files in a zip: <code>SPEC.md</code>, the diagram, the page and its source. He also corrected the licence note: Cartwright is GPL-3 only because it bundles batari Basic; the parts used here are MIT.</p>
+<h3 id="5-the-name">5. The name</h3>
+<p>The model suggested alternatives (Any Cart, Byte Telly, Cart Scope, ROM Radio, TIA Lens, Woodgrain), then searched and withdrew Any Cart and Cart Scope as buried in shopping-cart results. Michael kept <strong>Binary to Atari</strong> ("probably only get geek types anyway") with the tagline <em>What does your binary look, sound and play like on an Atari?</em></p>
+<h3 id="6-watch-and-no-emulator">6. Watch, and no emulator</h3>
+<p>Byte Telly raised the idea of a movie. The model proposed a rolling picture: the TV lines scroll up in step with the sound, and the line in the middle is the one being heard. Michael asked for it as a third view, Watch, with screen looks ("static or scanlines or something"): clean, scanlines, CRT glow, poor reception. He ruled out running the uploaded ROM: "there are plenty of other ways to play the ROM, this is just a project to convert to image, sound and video." Future ideas went into the spec.</p>
+<h2 id="2026-12-19-session-2-claude-code-into-git">2026-12-19, session 2 (Claude Code): into git</h2>
+<p>Michael asked for the folder to go under git and onto GitHub, to be laid out the way his other tools are, for an audit of the spec and code, and then for questions before building on. "In most cases if there is a choice to do it one way or another, let's make it an option so the user can choose." He asked whether everything can stay in the browser, with a FastAPI app on his server as a fallback.</p>
+<p>The first commit holds the web session's files as they came, plus this journal, <code>AI-USE.md</code> and the licence. The web conversation went into <code>journal-raw/</code>, kept private like the other projects' transcripts.</p>
+<p>The model then laid the folder out like Title Cart: <code>page/</code> and <code>src/</code> build into <code>site/index.html</code> and a copy to download, <code>make test</code> drives the page in Chrome with no window, and a Pages workflow publishes <code>site/</code>. On the way it found and removed what only made sense on claude.ai: fonts loaded from Google, an MP3 encoder fetched from a CDN (WAV export now, as the spec said), and claude.ai's own save and hot-reload hooks. It added the rule that stops the page sending anything. It checked the TIA sound port against 6502.ts's source and found it faithful, and checked that taking the opcode table straight from 6502.ts gives the same table as the prototype's copy.</p>
+<h3 id="the-audit">The audit</h3>
+<p>The model read the spec and the prototype. The TIA sound code matched 6502.ts's source line by line. What it found to fix: the claude.ai leftovers (above); all the code was one dense file, so nothing could be tested on its own or shared with a later CLI; video recorded in real time only, as WebM with no duration; no settings link yet; files over 64 KB were cut; and bank-switched carts are split into plain 4K pieces, which is wrong for 3E, 3F and E0 cartridges (already in Future work).</p>
+<p>It also said that nothing here needs a server: even a fast MP4 export can be made in the browser.</p>
+<h3 id="questions-and-answers">Questions and answers</h3>
+<p>Michael chose:</p>
+<ul>
+<li><strong>One page.</strong> The tool is the home page, with a short introduction above it, like Title Cart, rather than a landing page with the tool at <code>/app/</code>.</li>
+<li><strong>Big files:</strong> a slider picks which 64 KB to read.</li>
+<li><strong>Extras, all four offered:</strong> his own carts as examples in the page, fast MP4 video, comparing two files, and full screen with keys and a GIF export.</li>
+</ul>
+<p>The model chose the examples from his public repos: <em>B3/S23</em> (4K), <em>Piton</em> (4K), <em>Dot &amp; Dash</em> (8K), <em>Still Life</em> (32K) and <em>Last Spur</em> (64K), with the made-up sample first. <em>Wake Diver</em> (256K) was left out to keep the page small; any big file shows the window.</p>
+<p>The model noticed that the MIT muxers for MP4 and WebM are now deprecated in favour of Mediabunny, which is MPL-2.0. It kept the MIT versions so the page stays MIT, and said so in the spec.</p>
+<h3 id="the-build">The build</h3>
+<p>The model split the code into <code>src/core/</code> (no page code) and the page. To be sure the split changed nothing, it ran the first prototype in Chrome, recorded a fingerprint of every picture, register list and sound for the sample cart and <em>Still Life</em>, in NTSC and PAL, and made the new core match all of them. Then it added the window, examples, compare, fast video, GIF, full screen, keys and the settings link, and grew the browser test to try each one.</p>
+<p>The test found two of the model's own mistakes. The video button only locked once the browser had said what it could encode, so a second click could start a second video. And sliding the window to the end stopped 992 bytes short of the end of the file, because windows snapped to 4K steps; the last window now ends at the end of the file.</p>
+<h2 id="19-december-2026-later-document-pages-and-big-carts">19 December 2026, later: document pages and big carts</h2>
+<p>Michael asked for the spec, journal and AI statement as pages of the site, like his other sites. They are made with landing-kit from the markdown, in the tool's woodgrain look, and the page's footer now links them instead of GitHub. The tool page keeps its styles inline, so the copy people download still works on its own; its links to the document pages use the full address for the same reason.</p>
+<p>He asked about big cartridges, whose colour map is many small squares, one for each 4K piece. Could they be squared up 3 × 3 or 4 × 4, blended into one image, shown a page at a time, or flipped through as an animated GIF? He also asked whether TV frames already did the blending. It does not: TV frames reads the whole file as a run of screens in order, about four to a 4K piece.</p>
+<p>All four became options under <strong>Pieces</strong>: in a row (as before), square grid, one at a time (with a slider and a Flip through button, following the sound while it plays), and blended into one. A blended colour map averages the pieces' colours; a blended sprite strip lights a pixel more brightly the more pieces have that bit set. A switch dims the bytes that every piece shares, so what differs between banks stands out. A new save makes a GIF with one frame per piece. One PNG per piece, in a ZIP, went into Future work.</p>
+<p>He also wondered about remixing the sound into an instrumental by changing the rhythm or the pitch, perhaps as a separate tool. The model suggested keeping simple remix options (tempo, transpose, scale, swing, which voices play) in Listen, and leaving a mixer with several tracks to a separate tool. Both went into Future work, as a suggestion for him to decide.</p>
+
+  </article>
+</main>
+<footer><div class="in"><p>Made from <code>JOURNAL.md</code> in the <a href="https://github.com/retroverse-studios/binary-to-atari">repository</a>. A <a href="https://retroverse.studio/">Retroverse Studios</a> tool; more at <a href="https://2600.retroverse.studio/">2600.retroverse.studio</a>.</p></div></footer>
+</body>
+</html>

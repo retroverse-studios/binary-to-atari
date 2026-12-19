@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 636" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>Binary to Atari architecture: one register list drives the sound and the rolling picture</title>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9a9488"/></marker></defs>
+  <rect width="760" height="636" fill="#ffffff"/>
+  <text x="24" y="30" font-size="15" font-weight="600" fill="#1b1410">One register list drives the sound and the rolling picture</text>
+  <rect x="24" y="148" width="224" height="232" rx="8" fill="#efede8"/>
+  <rect x="496" y="148" width="240" height="168" rx="8" fill="#efede8"/>
+  <text x="40" y="170" font-weight="600" fill="#1b1410">Look</text>
+  <text x="512" y="170" font-weight="600" fill="#1b1410">Listen</text>
+  <g fill="none" stroke="#9a9488" stroke-width="1.25">
+    <path d="M224 80H272" marker-end="url(#a)"/><path d="M300 108V128H136V148" marker-end="url(#a)"/>
+    <path d="M372 108V236" marker-end="url(#a)"/><path d="M616 108V148" marker-end="url(#a)"/>
+    <path d="M472 272H512" marker-end="url(#a)"/><path d="M272 272H248" marker-end="url(#a)"/>
+    <path d="M136 380V404" marker-end="url(#a)"/><path d="M616 316V348" marker-end="url(#a)"/>
+    <path d="M616 404V436" marker-end="url(#a)"/><path d="M616 508V540" marker-end="url(#a)"/>
+    <path d="M496 472H372V540" marker-end="url(#a)"/>
+    <path d="M372 500H136V460" stroke-dasharray="4 4" marker-end="url(#a)"/>
+  </g>
+  <text x="254" y="492" text-anchor="middle" font-size="11.5" fill="#6b5d50">playhead position</text>
+  <g fill="#ffffff" stroke="#9a9488" stroke-width="1.25">
+    <rect x="24" y="52" width="200" height="56" rx="8"/><rect x="272" y="52" width="464" height="56" rx="8"/>
+    <rect x="40" y="180" width="192" height="56" rx="8"/><rect x="40" y="244" width="192" height="56" rx="8"/><rect x="40" y="308" width="192" height="56" rx="8"/>
+    <rect x="272" y="236" width="200" height="72" rx="8"/>
+    <rect x="512" y="180" width="208" height="56" rx="8"/><rect x="512" y="244" width="208" height="56" rx="8"/>
+    <rect x="24" y="404" width="224" height="56" rx="8"/>
+    <rect x="496" y="436" width="240" height="72" rx="8"/><rect x="496" y="540" width="240" height="56" rx="8"/>
+  </g>
+  <rect x="496" y="348" width="240" height="56" rx="8" fill="#fbe3da" stroke="#e4572e" stroke-width="2"/>
+  <rect x="264" y="540" width="216" height="72" rx="8" fill="#fbe3da" stroke="#e4572e" stroke-width="2"/>
+  <g fill="#1b1410" font-weight="600">
+    <text x="36" y="76">Any file</text><text x="284" y="76">Pieces</text>
+    <text x="52" y="204">Colour map</text><text x="52" y="268">Sprite strip</text><text x="52" y="332">TV frames</text>
+    <text x="284" y="260">Disassembler</text>
+    <text x="524" y="204">Register stream</text><text x="524" y="268">Opcode music</text>
+    <text x="36" y="428">Canvas and PNG</text><text x="508" y="372">Register list</text>
+    <text x="508" y="460">TIA synth</text><text x="508" y="564">Speaker and WAV</text>
+    <text x="276" y="564">Watch</text>
+  </g>
+  <g fill="#6b5d50" font-size="11.5">
+    <text x="36" y="92">read in the browser only</text>
+    <text x="284" y="92">banks, RESET vectors, unused runs; NTSC or PAL</text>
+    <text x="52" y="220">top 7 bits pick the colour</text><text x="52" y="284">each byte as 8 pixels</text><text x="52" y="348">5 bytes a TV line</text>
+    <text x="284" y="276">6502.ts opcode table</text><text x="284" y="292">later: traced from RESET</text>
+    <text x="524" y="220">6 bytes a frame</text><text x="524" y="284">one instruction a step</text>
+    <text x="36" y="444">playhead marks the bytes heard</text><text x="508" y="388">AUDC, AUDF, AUDV for each frame</text>
+    <text x="508" y="476">port of 6502.ts PCMChannel (MIT)</text><text x="508" y="492">2 samples a TV line</text>
+    <text x="508" y="580">register list saved as JSON</text>
+    <text x="276" y="580">TV lines rolled to the playhead</text><text x="276" y="596">CRT looks; WebM video</text>
+  </g>
+</svg>

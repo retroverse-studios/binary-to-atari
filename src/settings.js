@@ -1,6 +1,6 @@
 // The settings a link can carry, in the part of the address after #. Never the file: only
 // which example cart is open, if one is, and the byte to play from.
-const CONTROLS = ['cmLayout', 'ssH', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'wLines', 'wMir', 'wCrt', 'regHold', 'regOne', 'opsStep', 'vFmt', 'vLen', 'vHow', 'gLen'];
+const CONTROLS = ['pcLay', 'pcOne', 'pcDim', 'pgDelay', 'cmLayout', 'ssH', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'wLines', 'wMir', 'wCrt', 'regHold', 'regOne', 'opsStep', 'vFmt', 'vLen', 'vHow', 'gLen'];
 const RADIOS = ['tv', 'view', 'look', 'listen'];
 
 export function settingsHash(extra = {}) {

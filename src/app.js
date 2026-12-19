@@ -94,10 +94,10 @@ function compareLabel() {
 }
 
 // ---------- look ----------
-function lookOf(f, main = true) {
-  const p = pal().u32, mode = radio('look');
-  if (mode === 'cm') return colourMap(f, p, { layout: $('cmLayout').value });
-  if (mode === 'ss') return spriteStrip(f, p, { height: +$('ssH').value, flip: $('ssFlip').checked, wide: $('ssWide').checked, colour: +$('ssCol').value });
+function lookOf(f, main = true, { mode = radio('look'), ...over } = {}) {
+  const p = pal().u32, pc = { pieces: $('pcLay').value, one: +$('pcOne').value, dimShared: $('pcDim').checked, ...over };
+  if (mode === 'cm') return colourMap(f, p, { layout: $('cmLayout').value, ...pc });
+  if (mode === 'ss') return spriteStrip(f, p, { height: +$('ssH').value, flip: $('ssFlip').checked, wide: $('ssWide').checked, colour: +$('ssCol').value, ...pc });
   const bgOnly = $('tvBg').checked, K = tvFrameCount(f, tvName(), bgOnly), fr = $('tvF');
   if (main) { fr.max = K - 1; if (+fr.value > K - 1) fr.value = K - 1; $('tvFn').textContent = `${+fr.value + 1} of ${K}`; }
   return tvFrame(f, p, tvName(), { bgOnly, mirror: $('tvMir').checked, frame: +fr.value });
@@ -118,6 +118,11 @@ function compose(A, B) {
 function applyView() {
   const w = radio('view') === 'watch', mode = radio('look');
   for (const m of ['cm', 'ss', 'tv']) $('opt-' + m).hidden = w || m !== mode;
+  const np = S.f ? S.f.pieces.length : 1, lay = $('pcLay').value;
+  $('opt-pc').hidden = w || mode === 'tv' || np < 2;
+  $('pcOneBox').hidden = lay !== 'one'; $('pcDimBox').hidden = lay !== 'blend';
+  const one = $('pcOne'); one.max = np - 1; if (+one.value > np - 1) one.value = np - 1;
+  if (S.f) $('pcOneN').textContent = `${+one.value} of ${np - 1} · $${hex(S.f.pieces[+one.value].base, 4)}`;
   $('lookModes').hidden = w; $('opt-watch').hidden = !w; $('scr').hidden = w; $('wv').hidden = !w;
   $('hover').hidden = w; $('watchHint').hidden = !w; $('cmpOpen').hidden = false; $('cmp').hidden = w || !!S.other;
   return w;
@@ -172,6 +177,9 @@ function showByte(g) {
   const v = f.bytes[i], k = pieceIndex(f, i), off = f.start + i;
   let t = `${theirs ? S.other.name + ': ' : ''}offset $${hex(off, 5)} · piece ${k}, address $${hex(addressOf(f, i), 4)} · value $${hex(v)} (${v.toString(2).padStart(8, '0')}) · colour $${hex(v & 0xfe)}${f.unused[i] ? ' · unused run' : ''}`;
   if (!theirs) { const x = format(f, S.ins, S.ins.at[i]); t += ` · ${x.text}${x.note ? ' ; ' + x.note : ''}`; }
+  if (!theirs && $('pcLay').value === 'blend' && radio('look') !== 'tv' && f.pieces.length > 1) {
+    const j = i - f.pieces[k].off; t += ` · blended; at this place each piece holds ${f.pieces.filter((p) => j < p.len).map((p) => '$' + hex(f.bytes[p.off + j])).join(' ')}`;
+  }
   if (S.other) { const o = (theirs ? S.f : S.other.f).bytes[i]; t += o === undefined ? ' · not in the other file' : o === v ? ' · same in both' : ` · the other file has $${hex(o)}`; }
   $('hover').textContent = t;
 }
@@ -242,6 +250,7 @@ function updatePlay(f, t = 0) {
     if (radio('view') === 'watch') drawWatch($('wv'), g, f);
     else {
       if (S.look && S.look.tv) { const fr = Math.floor(g / S.look.tv.bpf); if (fr !== +$('tvF').value) { $('tvF').value = fr; render(); } }
+      else if ($('pcLay').value === 'one' && g >= 0) { const k = pieceIndex(S.f, g); if (k !== +$('pcOne').value) { $('pcOne').value = k; render(); } }
       drawOvl();
     }
     if (f % 4 === 0) { listing(g); const x = format(S.f, S.ins, S.ins.at[g]); $('nowOp').textContent = `$${hex(addressOf(S.f, g), 4)}  ${x.text}${x.note ? ' ; ' + x.note : ''}`; }
@@ -270,6 +279,15 @@ $('tvAnim').onclick = () => {
   anim = requestAnimationFrame(step);
 };
 
+// ---------- flipping through the pieces ----------
+let flip = 0;
+function stopFlip() { clearInterval(flip); flip = 0; $('pcAnim').textContent = 'Flip through'; }
+$('pcAnim').onclick = () => {
+  if (flip) { stopFlip(); return; }
+  $('pcAnim').textContent = 'Pause';
+  flip = setInterval(() => { const o = $('pcOne'); o.value = (+o.value + 1) % (+o.max + 1); render(); }, +$('pgDelay').value);
+};
+
 // ---------- saving ----------
 function save(filename, blob) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
@@ -277,7 +295,7 @@ function save(filename, blob) {
   msg('Saved ' + filename);
 }
 const base = () => (S.name || 'file').replace(/\.[^.]*$/, '').replace(/[^\w -]+/g, '_');
-const busy = (on) => { S.busy = on; document.body.dataset.busy = on ? '1' : ''; for (const id of ['xVid', 'xGif']) $(id).disabled = on; };
+const busy = (on) => { S.busy = on; document.body.dataset.busy = on ? '1' : ''; for (const id of ['xVid', 'xGif', 'xPcGif']) $(id).disabled = on; };
 
 $('xPng').onclick = () => {
   if (radio('view') === 'watch') { $('wv').toBlob((bl) => save(`${base()} watch ${tvName()}.png`, bl), 'image/png'); return; }
@@ -336,6 +354,26 @@ $('xGif').onclick = async () => {
   busy(false);
 };
 
+// One GIF frame for each piece, drawn as a whole picture at a whole-number scale.
+$('xPcGif').onclick = async () => {
+  if (S.busy || !S.f) return;
+  const f = S.f, mode = radio('look') === 'ss' ? 'ss' : 'cm';
+  const Ls = f.pieces.map((_, k) => lookOf(f, false, { mode, pieces: 'one', one: k }));
+  const W = Math.max(...Ls.map((L) => L.w * L.sx)), H = Math.max(...Ls.map((L) => L.h)), k = Math.max(1, Math.floor(512 / Math.max(W, H)));
+  const canvas = document.createElement('canvas'), tmp = document.createElement('canvas'); canvas.width = W * k; canvas.height = H * k;
+  const x = canvas.getContext('2d');
+  const draw = (i) => {
+    const L = Ls[i]; tmp.width = L.w; tmp.height = L.h; tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(L.px.buffer.slice(0)), L.w, L.h), 0, 0);
+    x.fillStyle = '#000'; x.fillRect(0, 0, canvas.width, canvas.height); x.imageSmoothingEnabled = false; x.drawImage(tmp, 0, 0, L.w * L.sx * k, L.h * k);
+  };
+  busy(true);
+  try {
+    const blob = await renderGif({ canvas, width: canvas.width, height: canvas.height, frames: Ls.length, draw, delay: +$('pgDelay').value, onProgress: (p) => msg(`Making the GIF… ${Math.round(p * 100)}%`) });
+    save(`${base()} ${mode} pieces ${tvName()}.gif`, blob);
+  } catch (e) { msg('The GIF could not be made: ' + e.message); }
+  busy(false);
+};
+
 $('xLink').onclick = async () => {
   const hash = settingsHash({ ex: S.example?.id, at: S.startByte || '', win: S.f.start ? S.f.start / PIECE : '' });
   history.replaceState(null, '', hash);
@@ -358,7 +396,9 @@ $('winRange').addEventListener('input', windowLabel);
 $('winRange').addEventListener('change', () => openWindow(+$('winRange').value * PIECE));
 $('play').onclick = () => (S.audio ? stop(true) : start());
 $('fromStart').onclick = () => { S.startByte = 0; buildTimeline(); start(); };
-for (const id of ['cmLayout', 'ssH', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'tvF', 'wLines', 'wMir', 'wCrt']) $(id).addEventListener('input', render);
+$('pcLay').addEventListener('input', () => { if ($('pcLay').value !== 'one') stopFlip(); });
+$('pgDelay').addEventListener('input', () => { if (flip) { stopFlip(); $('pcAnim').click(); } });
+for (const id of ['pcLay', 'pcOne', 'pcDim', 'cmLayout', 'ssH', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'tvF', 'wLines', 'wMir', 'wCrt']) $(id).addEventListener('input', render);
 for (const el of document.querySelectorAll('input[name=view]')) el.addEventListener('change', () => { render(); if (radio('view') === 'look') { sizeOvl(); drawOvl(); } });
 for (const el of document.querySelectorAll('input[name=look]')) el.addEventListener('change', render);
 for (const el of document.querySelectorAll('input[name=tv]')) el.addEventListener('change', () => { render(); buildTimeline(); });
