@@ -5,7 +5,8 @@ import { readFile, plausibleReset, pieceIndex, addressOf, WINDOW, PIECE } from '
 import { decode, format } from './core/cpu.js';
 import { colourMap, spriteStrip, tvFrame, tvFrameCount, watchPixels } from './core/look.js';
 import { registerStream, opcodeMusic, MAX_FRAMES } from './core/listen.js';
-import { synth, wav } from './core/tia.js';
+import { synth, wav, MIX } from './core/tia.js';
+import { remix, sampleStream } from './core/remix.js';
 import { drawScreen } from './screen.js';
 import { videoSupport, renderVideo, recordVideo } from './video.js';
 import { renderGif } from './gif.js';
@@ -197,8 +198,16 @@ function listing(g) {
 function buildTimeline() {
   stop();
   const mode = radio('listen'), tv = tvName(), f = S.f;
-  $('opt-reg').hidden = mode !== 'reg'; $('opt-ops').hidden = mode !== 'ops';
+  $('opt-reg').hidden = mode !== 'reg'; $('opt-ops').hidden = mode !== 'ops'; $('opt-smp').hidden = mode !== 'smp'; $('remixBox').hidden = mode === 'smp';
+  const spf = samplesPerFrame(tv);
   let tl;
+  if (mode === 'smp') {
+    const lines = +$('smpLines').value; $('smpLinesN').textContent = lines;
+    tl = sampleStream(f, { from: S.startByte, lines, both: $('smpBoth').checked, spf, maxFrames: MAX_FRAMES, MIX });
+    $('lsAbout').textContent = `Each byte is ${$('smpBoth').checked ? 'two 4-bit volumes, high half first' : 'one 4-bit volume, its high half'}, written to AUDV0 every ${lines} TV line${lines > 1 ? 's' : ''} with AUDC0 at 0: the way 2600 games play speech. Unused runs are one short rest.`;
+    S.tl = { ...tl, fps: TV[tv].fps, spf, rate: sampleRate(tv) };
+    S.playByte = -1; updatePlay(0); listing(S.startByte); return;
+  }
   if (mode === 'reg') {
     const hold = +$('regHold').value, one = $('regOne').checked; $('regHoldN').textContent = hold;
     tl = registerStream(f, { from: S.startByte, hold, oneChannel: one });
@@ -208,9 +217,18 @@ function buildTimeline() {
     tl = opcodeMusic(f, S.ins, { from: S.startByte, step });
     $('lsAbout').textContent = 'Loads, stores and arithmetic play notes on channel 0; branches, jumps and returns play drums on channel 1; BRK ($00) and NOP rest. Unused runs are one short rest.';
   }
-  const spf = samplesPerFrame(tv);
+  const r = remixSettings(), beat = mode === 'ops' ? +$('opsStep').value : 6;
+  tl = remix(tl, { ...r, beat, clock: sampleRate(tv), maxFrames: MAX_FRAMES });
   S.tl = { ...tl, fps: TV[tv].fps, spf, rate: sampleRate(tv), pcm: synth(tl.regs, tl.frames, spf) };
   S.playByte = -1; updatePlay(0); listing(S.startByte);
+}
+
+function remixSettings() {
+  const tempo = +$('rTempo').value / 100, swing = +$('rSwing').value / 100, transpose = +$('rTrans').value, scale = $('rScale').value, drums = $('rDrums').checked;
+  $('rTempoN').textContent = Math.round(tempo * 100) + '%'; $('rSwingN').textContent = Math.round(swing * 100) + '%'; $('rTransN').textContent = (transpose > 0 ? '+' : '') + transpose;
+  const said = [tempo !== 1 && `tempo ${Math.round(tempo * 100)}%`, swing && `swing ${Math.round(swing * 100)}%`, transpose && `${transpose > 0 ? '+' : ''}${transpose} semitones`, scale !== 'as' && $('rScale').selectedOptions[0].textContent.toLowerCase(), !drums && 'no drums'].filter(Boolean);
+  $('remixSum').textContent = said.length ? '· ' + said.join(', ') : '';
+  return { tempo, swing, transpose, scale, drums };
 }
 
 // ---------- playback ----------
@@ -306,7 +324,7 @@ $('xPng').onclick = () => {
 $('xWav').onclick = () => { const T = S.tl; if (T && T.frames) save(`${base()} ${radio('listen')} ${tvName()}.wav`, new Blob([wav(T.pcm, T.rate)], { type: 'audio/wav' })); };
 $('xJson').onclick = () => {
   const T = S.tl, frames = []; for (let f = 0; f < T.frames; f++) frames.push([...T.regs.subarray(f * 6, f * 6 + 6)]);
-  save(`${base()} registers.json`, new Blob([JSON.stringify({ file: S.name, tv: tvName(), fps: T.fps, listen: radio('listen'), from: S.f.start + S.startByte, registers: ['AUDC0', 'AUDF0', 'AUDV0', 'AUDC1', 'AUDF1', 'AUDV1'], frames })], { type: 'application/json' }));
+  save(`${base()} registers.json`, new Blob([JSON.stringify({ file: S.name, tv: tvName(), fps: T.fps, listen: radio('listen'), remix: radio('listen') === 'smp' ? null : remixSettings(), from: S.f.start + S.startByte, registers: ['AUDC0', 'AUDF0', 'AUDV0', 'AUDC1', 'AUDF1', 'AUDV1'], frames })], { type: 'application/json' }));
 };
 
 // The frames a video or GIF covers, and a function that draws frame f of them.
@@ -403,7 +421,8 @@ for (const el of document.querySelectorAll('input[name=view]')) el.addEventListe
 for (const el of document.querySelectorAll('input[name=look]')) el.addEventListener('change', render);
 for (const el of document.querySelectorAll('input[name=tv]')) el.addEventListener('change', () => { render(); buildTimeline(); });
 for (const el of document.querySelectorAll('input[name=listen]')) el.addEventListener('change', buildTimeline);
-for (const id of ['regHold', 'regOne', 'opsStep']) $(id).addEventListener('input', buildTimeline);
+for (const id of ['regHold', 'regOne', 'opsStep', 'smpLines', 'smpBoth', 'rTempo', 'rSwing', 'rTrans', 'rScale', 'rDrums']) $(id).addEventListener('input', buildTimeline);
+$('rReset').onclick = () => { $('rTempo').value = 100; $('rSwing').value = 0; $('rTrans').value = 0; $('rScale').value = 'as'; $('rDrums').checked = true; buildTimeline(); };
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $('bezel').requestFullscreen?.());
 document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; sizeOvl(); drawOvl(); });
 new ResizeObserver(() => { sizeOvl(); drawOvl(); }).observe($('scr'));

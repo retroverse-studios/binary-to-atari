@@ -22,10 +22,16 @@ for (const [mode, name] of [['cm', 'colour map'], ['ss', 'sprite strip'], ['tv',
   must(await c.js(lit('cv')) > 500, `Look, ${name}: a picture`); await c.shot(`${shots}/look-${mode}.png`);
 }
 await pick('look', 'cm');
-for (const [mode, name] of [['reg', 'register stream'], ['ops', 'opcode music']]) {
+for (const [mode, name] of [['smp', 'samples'], ['reg', 'register stream'], ['ops', 'opcode music']]) {
   await pick('listen', mode); await c.wait(150);
   must(/frames/.test(await c.js('document.getElementById("ptime").textContent')), `Listen, ${name}: ${await c.js('document.getElementById("ptime").textContent')}`);
 }
+const ptime = () => c.js('document.getElementById("ptime").textContent'), set = (id, v) => c.js(`(() => { const e = document.getElementById('${id}'); if (e.type === 'checkbox') e.checked = ${JSON.stringify(v)}; else e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')); })()`);
+const plain = await ptime(); await set('rTempo', '200'); const fast = await ptime();
+must(parseFloat(fast.split(' of ')[1]) < parseFloat(plain.split(' of ')[1]) * 0.6, `remix: tempo 200% is shorter (${plain.split(' · ')[0]} → ${fast.split(' · ')[0]})`);
+await set('rSwing', '40'); await set('rTrans', '5'); await set('rScale', 'major'); await set('rDrums', false);
+must(/tempo 200%, swing 40%, \+5 semitones, major, no drums/.test(await c.js('document.getElementById("remixSum").textContent')), 'remix: every setting is shown: ' + await c.js('document.getElementById("remixSum").textContent'));
+await c.js('document.getElementById("rReset").click()'); must(await ptime() === plain, 'remix: back to the file\'s own');
 await c.js('document.getElementById("play").click()'); await c.wait(1200);
 must(await c.js('document.getElementById("play").textContent') === 'Stop', 'Play starts the sound');
 await c.js('document.getElementById("play").click()');

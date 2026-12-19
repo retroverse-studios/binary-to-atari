@@ -119,3 +119,41 @@ test('pieces in a row, in a square grid, one at a time, and blended', () => {
   const sg = spriteStrip(f, pal, { pieces: 'grid' });
   assert.equal(sg.w, 3 * (32 * 18 - 2) + 20, 'a sprite strip grid is three pieces wide');
 });
+
+test('remix: tempo, swing, transpose, scale and drums', async () => {
+  const { remix, nearest, freq } = await import('../src/core/remix.js');
+  const f = readFile(new Uint8Array(fs.readFileSync('samples/sample-cart.bin'))), T = opcodeMusic(f, decode(f));
+  assert.equal(remix(T, {}), T, 'no remix leaves the score alone');
+  assert.equal(remix(T, { tempo: 2 }).frames, Math.floor(T.frames / 2));
+  assert.equal(remix(T, { tempo: 0.5 }).frames, T.frames * 2);
+  const sw = remix(T, { swing: 0.5, beat: 4 });
+  assert.ok(Math.abs(sw.frames - T.frames) <= T.frames / 8 + 4, 'swing keeps the length about the same');
+  assert.deepEqual([...sw.marks.subarray(0, 12)].filter((_, i) => i % 2 === 0), [0, 0, 0, 0, 0, 0].map((_, k) => T.marks[Math.floor(k * 4 / 6) * 2]), 'the first beat is held longer');
+  // An octave up halves the divider of a pure tone.
+  assert.deepEqual(nearest(31440, 12, 12 * Math.log2(freq(31440, 12, 11) / 440) + 12), [12, 5]);
+  const up = remix(T, { transpose: 12 });
+  for (let j = 0; j < up.frames; j++) if (T.regs[j * 6] === 12 && T.regs[j * 6 + 2]) {
+    const a = freq(31440, T.regs[j * 6], T.regs[j * 6 + 1]), b = freq(31440, up.regs[j * 6], up.regs[j * 6 + 1]);
+    assert.ok(Math.abs(12 * Math.log2(b / a) - 12) < 1.1, `frame ${j}: an octave up, within a semitone`);
+  }
+  const major = remix(T, { scale: 'major' }), inC = new Set([0, 2, 4, 5, 7, 9, 11]);
+  for (let j = 0; j < major.frames; j++) for (const ch of [0, 3]) {
+    const c = major.regs[j * 6 + ch]; if (![4, 12, 6].includes(c)) continue;
+    const semi = Math.round(12 * Math.log2(freq(31440, c, major.regs[j * 6 + ch + 1]) / 440) + 9 + 1200) % 12;   // semitones above C
+    const err = Math.abs(12 * Math.log2(freq(31440, c, major.regs[j * 6 + ch + 1]) / 440) - Math.round(12 * Math.log2(freq(31440, c, major.regs[j * 6 + ch + 1]) / 440)));
+    if (err < 0.35) assert.ok(inC.has(semi), `frame ${j}: a note of C major`);
+  }
+  const quiet = remix(T, { drums: false });
+  for (let j = 0; j < quiet.frames; j++) for (const ch of [0, 3]) if ([2, 3, 7, 8, 9, 14, 15].includes(quiet.regs[j * 6 + ch])) assert.equal(quiet.regs[j * 6 + ch + 2], 0);
+});
+
+test('samples: each byte is two 4-bit volumes', async () => {
+  const { sampleStream } = await import('../src/core/remix.js');
+  const { MIX } = await import('../src/core/tia.js');
+  const f = readFile(Uint8Array.from([0xF0, 0x0F, 0x5A]));
+  const s = sampleStream(f, { lines: 1, spf: 524, MIX });
+  assert.equal(s.pcm.length, 6 * 2, 'six volumes, two samples a line');
+  assert.ok(s.pcm[0] > 0.5 && s.pcm[2] < 0, 'loud, then silent');
+  const hi = sampleStream(f, { lines: 1, both: false, spf: 524, MIX });
+  assert.equal(hi.pcm.length, 3 * 2);
+});

@@ -51,6 +51,7 @@ main{max-width:1240px;margin:0 auto;padding:18px 16px 40px;display:grid;grid-tem
 .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:10px 0}
 .row label.chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
 .row .inl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.remix{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}.remix summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px;font-weight:600}
 .row input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 .row input[type=range]{accent-color:var(--acc);width:140px}
 #winRange{width:min(420px,100%)}
@@ -188,6 +189,7 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
       <div class="seg" role="radiogroup" aria-label="Listen mode">
         <input type="radio" name="listen" id="ls-reg" value="reg" checked><label for="ls-reg">Register stream</label>
         <input type="radio" name="listen" id="ls-ops" value="ops"><label for="ls-ops">Opcode music</label>
+        <input type="radio" name="listen" id="ls-smp" value="smp"><label for="ls-smp">Samples</label>
       </div>
     </div>
     <div class="row" id="opt-reg">
@@ -197,7 +199,25 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
     <div class="row" id="opt-ops" hidden>
       <label>Step <input type="range" id="opsStep" min="1" max="8" value="4"> <span id="opsStepN" class="mono">4</span> frames</label>
     </div>
+    <div class="row" id="opt-smp" hidden>
+      <label>Each volume <input type="range" id="smpLines" min="1" max="8" value="2"> <span id="smpLinesN" class="mono">2</span> lines</label>
+      <label class="chk"><input type="checkbox" id="smpBoth" checked> Both halves of each byte</label>
+    </div>
     <p class="hint" id="lsAbout"></p>
+    <details class="remix" id="remixBox">
+      <summary>Remix <span class="mute" id="remixSum"></span></summary>
+      <div class="row">
+        <label>Tempo <input type="range" id="rTempo" min="50" max="200" step="5" value="100"> <span id="rTempoN" class="mono">100%</span></label>
+        <label>Swing <input type="range" id="rSwing" min="0" max="60" step="5" value="0"> <span id="rSwingN" class="mono">0%</span></label>
+      </div>
+      <div class="row">
+        <label>Transpose <input type="range" id="rTrans" min="-12" max="12" value="0"> <span id="rTransN" class="mono">0</span></label>
+        <label>Scale <select id="rScale"><option value="as">As the file plays it</option><option value="penta">Pentatonic</option><option value="minor">Minor</option><option value="major">Major</option><option value="blues">Blues</option><option value="chromatic">Every semitone</option></select></label>
+        <label class="chk"><input type="checkbox" id="rDrums" checked> Drums</label>
+        <button id="rReset">Back to the file's own</button>
+      </div>
+      <p class="hint">The remix plays the same score another way. It changes no notes of its own: a scale moves each note to the nearest one in it, tuned as closely as the TIA can play.</p>
+    </details>
     <div class="play">
       <button class="go" id="play">Play</button>
       <button id="fromStart">From the start</button>
