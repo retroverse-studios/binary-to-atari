@@ -3,10 +3,11 @@
 import { build } from 'esbuild';
 import fs from 'node:fs';
 
-const sample = fs.readFileSync('samples/sample-cart.bin').toString('base64');
+// The example carts, Retroverse Studios' own games, go inside the page.
+const examples = JSON.parse(fs.readFileSync('samples/examples.json', 'utf8')).map((e) => ({ ...e, b64: fs.readFileSync('samples/' + e.file).toString('base64') }));
 const r = await build({
   entryPoints: ['src/app.js'], bundle: true, minify: true, format: 'iife', write: false, metafile: true,
-  legalComments: 'inline', define: { SAMPLE_B64: JSON.stringify(sample) },
+  legalComments: 'inline', define: { EXAMPLE_CARTS: JSON.stringify(examples) },
 });
 const app = r.outputFiles[0].text;
 

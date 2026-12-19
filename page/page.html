@@ -6,51 +6,109 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Binary to Atari</title>
 <meta name="description" content="Any file, seen and heard by an Atari 2600: its bytes drawn with the console's colours and sprite rules, played through its TIA sound chip, and rolled up a TV screen. Everything happens in your browser; nothing is uploaded.">
+<meta property="og:title" content="Binary to Atari">
+<meta property="og:description" content="What does your binary look, sound and play like on an Atari? Any file, seen and heard by an Atari 2600, in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%236e4325' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23e4572e' d='M2 3h3v3H2zM9 3h5v3H9z'/%3E%3Cpath fill='%23f3dcc0' d='M5 3h4v3H5zM2 9h12v1H2z'/%3E%3Cpath fill='%23ffd54a' d='M2 11h6v2H2z'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#efe8dd,#15110e);--card:light-dark(#fffaf2,#1f1915);--ink:light-dark(#1b1410,#efe7da);--mute:light-dark(#6b5d50,#a89a8a);--line:light-dark(#d9ccbb,#3a2f27);--acc:#e4572e;--acc2:light-dark(#b83d1a,#ff8a5c);--wood:#6e4325}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#efe8dd,#15110e);--card:light-dark(#fffaf2,#1f1915);--ink:light-dark(#1b1410,#efe7da);--mute:light-dark(#6b5d50,#a89a8a);--line:light-dark(#d9ccbb,#3a2f27);--acc:#e4572e;--acc2:light-dark(#b83d1a,#ff8a5c);--wood:#6e4325;--pix:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
-h1,h2{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:-.02em;font-weight:700;line-height:1.05;margin:0}
-h2{font-size:18px;margin-bottom:10px}
+h1,h2,h3{font-family:var(--pix);font-weight:700;line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-size:18px;margin-bottom:10px}h3{font-size:16px;margin:0 0 6px}
+a{color:var(--acc2)}
 button,select,input{font:inherit;color:inherit}
 button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
 button:focus-visible,select:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--acc);outline-offset:2px}
-.mono,code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px}
+.mono,code,kbd{font-family:var(--pix);font-size:13px}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--card)}
 .mute{color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
 
-<style>
 header{background:repeating-linear-gradient(90deg,#5d3820 0 7px,#6e4325 7px 15px,#7a4b2a 15px 19px,#64391f 19px 27px);color:#f6eee2}
 header .in{max-width:1240px;margin:0 auto;padding:22px 16px 18px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
 header h1{font-size:clamp(32px,5vw,48px);color:#fff6e8;text-shadow:3px 3px 0 #2a170b}
-header p{margin:6px 0 0;max-width:60ch;color:#f3dcc0}
+header p{margin:6px 0 0;max-width:62ch;color:#f3dcc0}
 header p.tag{font-size:19px;font-weight:600;color:#fff6e8}
 .ribs{height:14px;background:repeating-linear-gradient(0deg,#0d0b0a 0 2px,#262220 2px 4px)}
 .acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.acts button{background:#1b120c;color:#fff1de;border-color:#2a1b11}
+.acts button,.acts select{background:#1b120c;color:#fff1de;border:1px solid #2a1b11;border-radius:10px;min-height:44px}
+.acts select{padding:0 10px;font-size:15px;max-width:220px}
 .acts button.go{background:var(--acc);border-color:var(--acc);color:#fff}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
 .seg input{position:absolute;opacity:0;pointer-events:none}
 .seg label{min-height:44px;padding:0 14px;display:flex;align-items:center;cursor:pointer;font-size:15px}
 .seg input:checked+label{background:var(--acc);color:#fff}
 header .seg{border-color:#2a1b11;background:#1b120c;color:#fff1de}
+
+main{max-width:1240px;margin:0 auto;padding:18px 16px 40px;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.wide{grid-column:1/-1}
+.fileline{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.fileline b{font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:10px 0}
+.row label.chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.row input[type=range]{accent-color:var(--acc);width:140px}
+#winRange{width:min(420px,100%)}
+select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
+.bezel{background:#0b0908;border-radius:14px;padding:12px;border:3px solid #2b221c;box-shadow:inset 0 0 0 2px #000}
+.scr{position:relative;max-height:68vh;overflow:auto;border-radius:6px;background:#000}
+.scr canvas{display:block;width:100%;image-rendering:pixelated}
+#ovl{position:absolute;inset:0 auto auto 0;cursor:crosshair;image-rendering:auto}
+#wv{display:block;width:100%;border-radius:18px;background:#000}
+.bezel:fullscreen{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0;border:0;border-radius:0;background:#000}
+.bezel:fullscreen .scr{max-height:100vh;width:100%}
+.bezel:fullscreen #wv{width:auto;height:100vh;max-width:100vw;object-fit:contain;border-radius:0}
+.readout{margin-top:10px;min-height:2.6em}
+.swatch{display:inline-block;width:22px;height:22px;border-radius:5px;border:1px solid var(--line);vertical-align:middle}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.views label{font-family:var(--pix);font-weight:700;font-size:17px;padding:0 18px}
+.regs{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:4px 10px;margin-top:12px}
+.regs span{padding:2px 0}.regs .h{color:var(--mute);font-size:13px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--acc)}
+#scope{width:100%;height:96px;display:block;background:#0b0908;border-radius:10px;margin-top:12px}
+.prog{height:8px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--acc)}
+.play{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.go{background:var(--acc);border-color:var(--acc);color:#fff}.play .go{min-width:110px}
+#listing{margin:0;font-size:13px;line-height:1.6;overflow-x:auto}
+#listing div{white-space:pre;padding:0 6px;border-radius:4px}
+#listing .cur{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+#listing .tia{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500}
+.ok{color:#3f9b52}.no{color:var(--mute)}
+.exp{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.exp+h3{margin-top:18px}
+#xMsg{min-height:1.6em;font-weight:600}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.about p{margin:0 0 10px}
+.about h3{margin-top:4px}
+
+footer{border-top:1px solid var(--line)}
+footer .in{max-width:1240px;margin:0 auto;padding:18px 16px 32px;font-size:14px;color:var(--mute)}
+footer p{margin:0 0 10px;max-width:90ch}
+footer pre{white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto}
+footer summary{cursor:pointer;min-height:44px;padding:10px 0}
 </style>
+</head>
+<body>
+
 <header>
   <div class="in">
     <div>
       <h1>Binary to Atari</h1>
       <p class="tag">What does your binary look, sound and play like on an Atari?</p>
-      <p>Any file, drawn with the 2600's colours and sprite rules, played through its TIA sound chip, and rolled across a TV. Nothing leaves your browser: the page is set so the browser refuses to send anything.</p>
+      <p>Drop in any file, a cartridge ROM or anything else. The page draws its bytes with the 2600's colours and sprite rules, plays them through the TIA sound chip, and rolls them up a TV screen in time with the sound. It converts; it never runs the file.</p>
+      <p>Your file stays on your computer. There is no upload, and the page is set so the browser refuses to send anything. <a href="binary-to-atari.html" download="binary-to-atari.html" style="color:#fff6e8">Download this page</a> to use it offline.</p>
     </div>
     <div class="acts">
       <input type="file" id="file" hidden>
+      <input type="file" id="file2" hidden>
       <button class="go" id="open">Open a file</button>
-      <button id="sample">Sample cart</button>
+      <select id="example" aria-label="Try an example cart"><option value="">Try a cart…</option></select>
       <div class="seg" role="radiogroup" aria-label="TV standard">
         <input type="radio" name="tv" id="tv-ntsc" value="ntsc" checked><label for="tv-ntsc">NTSC</label>
         <input type="radio" name="tv" id="tv-pal" value="pal"><label for="tv-pal">PAL</label>
@@ -60,29 +118,20 @@ header .seg{border-color:#2a1b11;background:#1b120c;color:#fff1de}
   <div class="ribs"></div>
 </header>
 
-<style>
-main{max-width:1240px;margin:0 auto;padding:18px 16px 40px;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;align-items:start}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
-.fileline{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
-.fileline b{font-size:20px}
-.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:10px 0}
-.row label.chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
-.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
-.row input[type=range]{accent-color:var(--acc);width:140px}
-select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
-.bezel{background:#0b0908;border-radius:14px;padding:12px;border:3px solid #2b221c;box-shadow:inset 0 0 0 2px #000}
-.scr{position:relative;max-height:68vh;overflow:auto;border-radius:6px;background:#000}
-.scr canvas{display:block;width:100%;image-rendering:pixelated}
-#ovl{position:absolute;inset:0 auto auto 0;cursor:crosshair;image-rendering:auto}
-.readout{margin-top:10px;min-height:2.6em}
-.swatch{display:inline-block;width:22px;height:22px;border-radius:5px;border:1px solid var(--line);vertical-align:middle}
-.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
-.views label{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:-.02em;font-weight:700;font-size:17px;padding:0 18px}
-#wv{display:block;width:100%;border-radius:18px;background:#000}
-</style>
 <main>
-  <div class="fileline"><b id="fname">No file</b><span class="mute" id="fmeta"></span><span class="mute" id="sampleNote"></span></div>
+  <div class="wide">
+    <div class="fileline"><b id="fname">No file</b><span class="mute" id="fmeta"></span></div>
+    <p class="hint" id="fnote" style="margin-top:2px"></p>
+    <div class="row" id="winRow" hidden>
+      <label>Window <input type="range" id="winRange" min="0" max="0" step="1" value="0"></label>
+      <span class="mono" id="winLabel"></span>
+      <span class="hint" style="margin:0">The page reads 64 KB at a time. Slide to read another part of the file.</span>
+    </div>
+    <div class="row" id="cmpRow" hidden>
+      <span id="cmpLabel"></span>
+      <button id="cmpStop">Stop comparing</button>
+    </div>
+  </div>
 
   <section class="card" aria-label="Look and Watch">
     <div class="row" style="margin-top:0;justify-content:space-between">
@@ -116,22 +165,18 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
       <label>Lines <select id="wLines"><option value="5">Playfield (5 bytes a line)</option><option value="1">Background (1 byte a line)</option></select></label>
       <label class="chk"><input type="checkbox" id="wMir"> Mirror</label>
       <label>Screen <select id="wCrt"><option value="off">Clean pixels</option><option value="scan">Scanlines</option><option value="crt" selected>CRT glow</option><option value="static">Poor reception</option></select></label>
-      <button id="wRec">Record video</button>
     </div>
-    <div class="bezel"><div class="scr" id="scr"><canvas id="cv"></canvas><canvas id="ovl"></canvas></div><canvas id="wv" hidden></canvas></div>
+    <div class="row" id="cmpOpen">
+      <button id="cmp">Compare with another file</button>
+      <button id="full">Full screen</button>
+    </div>
+    <div class="bezel" id="bezel"><div class="scr" id="scr"><canvas id="cv"></canvas><canvas id="ovl"></canvas></div><canvas id="wv" hidden></canvas></div>
     <div class="readout mono" id="hover">Point at the picture to read a byte. Click to play from there.</div>
-    <p class="hint" id="watchHint" hidden>Watch rolls the bytes up the screen as they play, using the Listen settings. The marked centre line is what you hear. Recording runs in real time and saves a WebM video.</p>
+    <p class="hint" id="watchHint" hidden>Watch rolls the bytes up the screen as they play, using the Listen settings. The marked centre line is what you hear.</p>
+    <p class="hint">Keys: <kbd>Space</kbd> play or stop · <kbd>L</kbd> Look · <kbd>W</kbd> Watch · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> the Look pictures · <kbd>F</kbd> full screen · <kbd>Home</kbd> play from the start</p>
   </section>
 
   <section class="card" aria-label="Listen">
-    <style>
-      .regs{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:4px 10px;margin-top:12px}
-      .regs span{padding:2px 0}.regs .h{color:var(--mute);font-size:13px}
-      .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--acc)}
-      #scope{width:100%;height:96px;display:block;background:#0b0908;border-radius:10px;margin-top:12px}
-      .prog{height:8px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--acc)}
-      .play{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.play .go{background:var(--acc);border-color:var(--acc);color:#fff;min-width:110px}
-    </style>
     <div class="row" style="margin-top:0;justify-content:space-between">
       <h2 style="margin:0">Listen</h2>
       <div class="seg" role="radiogroup" aria-label="Listen mode">
@@ -159,45 +204,65 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
   </section>
 
   <section class="card" aria-label="Listing">
-    <style>
-      #listing{margin:0;font-size:13px;line-height:1.6;overflow-x:auto}
-      #listing div{white-space:pre;padding:0 6px;border-radius:4px}
-      #listing .cur{background:color-mix(in srgb,var(--acc) 22%,transparent)}
-      #listing .tia{color:var(--acc2)}
-    </style>
     <h2>Listing</h2>
     <p class="hint" style="margin:-4px 0 8px">Every byte decoded as a 6502 instruction, in order. Code and data are not told apart yet.</p>
     <div id="listing" class="mono"></div>
   </section>
 
-  <section class="card" aria-label="Pieces and export">
-    <style>
-      table{border-collapse:collapse;width:100%;font-size:14px}
-      th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
-      th{color:var(--mute);font-weight:500}
-      .ok{color:#3f9b52}.no{color:var(--mute)}
-      .exp{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-    </style>
+  <section class="card" aria-label="Pieces and saving">
     <h2>Pieces</h2>
-    <div class="scroll" style="max-height:260px;overflow:auto"><table class="stack"><thead><tr><th>Piece</th><th>Address</th><th>RESET</th><th>Unused</th></tr></thead><tbody id="pieces"></tbody></table></div>
-    <h2 style="margin-top:18px">Export</h2>
+    <div style="max-height:260px;overflow:auto"><table><thead><tr><th>Piece</th><th>Address</th><th>RESET</th><th>Unused</th></tr></thead><tbody id="pieces"></tbody></table></div>
+    <h2 style="margin-top:18px">Save</h2>
     <div class="exp">
       <button id="xPng">Picture (PNG)</button>
       <button id="xWav">Sound (WAV)</button>
       <button id="xJson">Register list (JSON)</button>
     </div>
-    <p class="hint" id="xMsg"></p>
+    <h3 style="margin-top:18px">Watch as a video</h3>
+    <div class="exp">
+      <label>Format <select id="vFmt"><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>
+      <label>Length <select id="vLen"><option value="all">All of it</option><option value="60">First minute</option><option value="30">30 seconds</option><option value="10">10 seconds</option></select></label>
+      <label>How <select id="vHow"><option value="fast">Fast: draw every frame</option><option value="live">Live: record as it plays</option></select></label>
+      <button id="xVid">Save video</button>
+    </div>
+    <h3>Watch as a GIF</h3>
+    <div class="exp">
+      <label>Length <select id="gLen"><option value="3">3 seconds</option><option value="5" selected>5 seconds</option><option value="10">10 seconds</option></select></label>
+      <button id="xGif">Save GIF</button>
+    </div>
+    <p class="hint">Videos and GIFs start from the byte you are playing from, with the Watch and Listen settings above.</p>
+    <h3 style="margin-top:18px">These settings as a link</h3>
+    <div class="exp"><button id="xLink">Copy link</button><span class="hint" style="margin:0">The link carries the settings, never your file.</span></div>
+    <p class="hint" id="xMsg" role="status"></p>
+  </section>
+
+  <section class="card wide" aria-label="How it reads the bytes">
+    <h2>How it reads the bytes</h2>
+    <div class="about">
+      <div>
+        <h3>Look</h3>
+        <p><b>Colour map:</b> each byte is one cell, in the colour a TIA colour register would show for it. The Hilbert curve keeps bytes that sit together in the file together in the picture.</p>
+        <p><b>Sprite strip:</b> each byte is a row of 8 pixels, the way the player graphics register draws it. Fonts, digits and characters stored in a cartridge show up here. Try <i>Flip</i> and other column heights.</p>
+        <p><b>TV frames:</b> five bytes a line as background colour, playfield colour and the three playfield registers, as if a program sent them straight to the screen.</p>
+      </div>
+      <div>
+        <h3>Listen</h3>
+        <p><b>Register stream:</b> each TV frame, the next six bytes go into the two channels' tone, pitch and volume registers, like a 2600 music driver with your file as the score.</p>
+        <p><b>Opcode music:</b> the bytes are read as 6502 instructions. Loads, stores and arithmetic play notes; branches, jumps and returns play drums. A store to a sound register plays loud.</p>
+        <p>Runs of 16 or more identical bytes count as unused, and play as one short rest.</p>
+      </div>
+      <div>
+        <h3>Watch</h3>
+        <p>The bytes roll up a TV screen as they play. The line in the middle, marked at both edges, is the one you hear. Pick a screen look from clean pixels to poor reception, and save it as a video or a GIF.</p>
+        <p><b>NTSC or PAL</b> sets the colours, the frame rate and the sound chip's clock. A cartridge does not say which it was made for, so the choice is yours.</p>
+      </div>
+    </div>
   </section>
 </main>
 
-<style>
-footer{border-top:1px solid var(--line)}
-footer .in{max-width:1240px;margin:0 auto;padding:18px 16px 32px;font-size:14px;color:var(--mute)}
-footer a{color:var(--acc2)}footer p{margin:0 0 10px;max-width:90ch}footer pre{white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto}footer summary{cursor:pointer;min-height:44px;padding:10px 0}
-</style>
 <footer><div class="in">
-  <p>A <a href="https://retroverse.studio/">Retroverse Studios</a> tool. Colours, the opcode table and the TIA sound code come from <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner (MIT); the sound is a port of its PCMChannel. Tuning and drum settings follow Cartwright's Music tab. Your file is read in this page only and is never uploaded. <a href="binary-to-atari.html" download="binary-to-atari.html">Download this page</a> to use it offline.</p>
-  <p>Made with the help of generative AI models, under my direction. <a href="https://github.com/retroverse-studios/binary-to-atari/blob/main/AI-USE.md">How AI was used</a> · <a href="https://github.com/retroverse-studios/binary-to-atari">Source on GitHub</a> (MIT).</p>
+  <p>A <a href="https://retroverse.studio/">Retroverse Studios</a> tool. The colours, the opcode table and the TIA sound code come from <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner; the sound is a port of its PCMChannel. Tuning and drum settings follow Cartwright's Music tab. The example carts are Retroverse Studios' own games.</p>
+  <p>Made with the help of generative AI models, under my direction. <a href="https://github.com/retroverse-studios/binary-to-atari/blob/main/AI-USE.md">How AI was used</a> · <a href="https://github.com/retroverse-studios/binary-to-atari">Source on GitHub</a> (MIT) · More at <a href="https://2600.retroverse.studio/">2600.retroverse.studio</a></p>
   <details><summary>Licences of the parts in this page</summary><pre>/*NOTICES*/</pre></details>
 </div></footer>
 

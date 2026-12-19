@@ -1,0 +1,8 @@
+[
+  { "id": "sample", "file": "sample-cart.bin", "title": "Sample cart (4K)", "note": "Made up for this page: a short 6502 program with sprite, colour and tune tables. Not a real game." },
+  { "id": "b3s23", "file": "b3s23-4k.bin", "title": "B3/S23 (4K)", "note": "Conway's Game of Life for the 2600, in 4K and the console's own 128 bytes of RAM.", "link": "https://b3s23.retroverse.studio/" },
+  { "id": "piton", "file": "piton.bin", "title": "Piton (4K)", "note": "From The Deep Six: cross a ring of 255 chambers on a rope, with no jump button.", "link": "https://deep-six.retroverse.studio/piton/" },
+  { "id": "dot-and-dash", "file": "dot-and-dash.bin", "title": "Dot & Dash (8K)", "note": "A courier game: drive the firm's van round a town of coloured blocks.", "link": "https://dot-and-dash.retroverse.studio/" },
+  { "id": "still-life", "file": "still-life.bin", "title": "Still Life (32K)", "note": "Falling blocks that obey Conway's Game of Life.", "link": "https://still-life.retroverse.studio/" },
+  { "id": "last-spur", "file": "last-spur.bin", "title": "Last Spur (64K)", "note": "An open-world frontier Western. Its cartridge swaps 2K slices (3E), so these 4K pieces are not its real banks.", "link": "https://retroverse-studios.github.io/last-spur/" }
+]

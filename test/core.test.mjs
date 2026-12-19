@@ -1,0 +1,97 @@
+// node --test test/
+// Checks the reading, picture and sound code, and that it gives exactly what the first
+// prototype gave (test/prototype-outputs.json was recorded by running that page in Chrome).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { readFile, addressOf, plausibleReset, WINDOW } from '../src/core/file.js';
+import { decode, format } from '../src/core/cpu.js';
+import { PALETTES, OPS } from '../src/core/tables.js';
+import { colourMap, spriteStrip, tvFrame, hilbert } from '../src/core/look.js';
+import { registerStream, opcodeMusic } from '../src/core/listen.js';
+import { synth, wav } from '../src/core/tia.js';
+import { samplesPerFrame, sampleRate } from '../src/core/tv.js';
+
+const hash = (a) => { let x = 2166136261; for (const v of a) { x ^= Math.round(v * 1e6) >>> 0; x = Math.imul(x, 16777619) >>> 0; } return x; };
+const golden = JSON.parse(fs.readFileSync('test/prototype-outputs.json', 'utf8'));
+const files = { sample: 'samples/sample-cart.bin', rom: 'samples/still-life.bin' };
+
+for (const [key, path] of Object.entries(files)) {
+  test(`${path} gives what the prototype gave`, () => {
+    const f = readFile(new Uint8Array(fs.readFileSync(path))), ins = decode(f);
+    for (const tv of ['ntsc', 'pal']) {
+      const pal = PALETTES[tv].u32;
+      for (const [m, tl] of [['reg', registerStream(f)], ['ops', opcodeMusic(f, ins)]]) {
+        const g = golden[key][`${tv}-${m}`], pcm = synth(tl.regs, tl.frames, samplesPerFrame(tv));
+        assert.equal(tl.frames, g.frames, `${tv} ${m} frames`);
+        assert.equal(hash(tl.regs), g.regs, `${tv} ${m} registers`);
+        assert.equal(hash(tl.marks), g.marks, `${tv} ${m} marks`);
+        assert.equal(pcm.length, g.n, `${tv} ${m} samples`);
+        assert.equal(hash(pcm), g.pcm, `${tv} ${m} sound`);
+      }
+      for (const [m, L] of [['cm', colourMap(f, pal)], ['ss', spriteStrip(f, pal)], ['tv', tvFrame(f, pal, tv)], ['rows', colourMap(f, pal, { layout: 'rows' })]]) {
+        const g = golden[key][`${tv}-look-${m}`];
+        assert.deepEqual([L.w, L.h, hash(L.px)], [g.w, g.h, g.px], `${tv} ${m} picture`);
+        if (g.c2b) assert.equal(hash(L.c2b), g.c2b, `${tv} ${m} byte map`);
+      }
+    }
+  });
+}
+
+test('pieces, addresses and vectors', () => {
+  const f = readFile(new Uint8Array(fs.readFileSync('samples/sample-cart.bin')));
+  assert.equal(f.pieces.length, 1); assert.equal(f.pieces[0].reset, 0xF000); assert.ok(plausibleReset(0xF000));
+  assert.equal(addressOf(f, 0x3A2), 0xF3A2);
+  const two = readFile(new Uint8Array(2048)); assert.equal(two.pieces[0].base, 0xF800);
+  const big = readFile(new Uint8Array(8192)); assert.equal(big.pieces.length, 2); assert.equal(addressOf(big, 4096), 0xF000);
+  assert.ok(!plausibleReset(0x0400));
+});
+
+test('a window into a big file', () => {
+  const all = new Uint8Array(300000); for (let i = 0; i < all.length; i++) all[i] = i * 7;
+  const f = readFile(all, 100000);
+  assert.equal(f.start, 98304); assert.equal(f.bytes.length, WINDOW); assert.equal(f.bytes[0], all[98304]); assert.ok(f.windowed);
+  assert.equal(readFile(all, 1e9).start, 300000 - WINDOW);   // the last window ends at the end
+  assert.equal(readFile(new Uint8Array(100)).start, 0);
+});
+
+test('unused runs are found and play as one rest', () => {
+  const b = Uint8Array.from({ length: 64 }, (_, i) => i); b.fill(0xFF, 10, 40);
+  const f = readFile(b); assert.equal(f.unused.reduce((a, v) => a + v, 0), 30);
+  const tl = registerStream(f); assert.equal(tl.frames, 7); assert.deepEqual([...tl.regs.subarray(12, 18)], [0, 0, 0, 0, 0, 0]);   // frames at bytes 0, 6, then one rest for 12-39
+});
+
+test('the colour ignores bit 0, as the TIA does', () => {
+  const pal = PALETTES.ntsc.u32, f = readFile(Uint8Array.from([0x1E, 0x1F, 0x00, 0x01]));
+  const L = colourMap(f, pal, { layout: 'rows' }); assert.equal(L.px[0], L.px[1]); assert.equal(L.px[2], L.px[3]);
+});
+
+test('the Hilbert curve visits every cell once, and neighbours stay neighbours', () => {
+  const seen = new Set(); let last = null;
+  for (let d = 0; d < 64 * 64; d++) {
+    const [x, y] = hilbert(64, d); seen.add(y * 64 + x);
+    if (last) assert.equal(Math.abs(x - last[0]) + Math.abs(y - last[1]), 1);
+    last = [x, y];
+  }
+  assert.equal(seen.size, 4096);
+});
+
+test('the 6502 decode', () => {
+  const f = readFile(new Uint8Array(fs.readFileSync('samples/sample-cart.bin'))), ins = decode(f);
+  assert.deepEqual([0, 1, 2].map((k) => format(f, ins, k).text), ['SEI', 'CLD', 'LDX #$00']);
+  const k = [...Array(ins.count).keys()].find((j) => format(f, ins, j).note === 'AUDF0');
+  assert.ok(k !== undefined, 'a store to AUDF0 is named');
+  assert.equal(OPS.length, 256); assert.deepEqual(OPS[0x20], ['JSR', 'abs']); assert.deepEqual(OPS[0xA7], ['LAX', 'zp']);
+});
+
+test('the sound rate and the WAV file', () => {
+  assert.equal(sampleRate('ntsc'), 31440); assert.equal(sampleRate('pal'), 31200);
+  const w = wav(new Float32Array([0, 1, -1]), 31440), d = new DataView(w.buffer);
+  assert.equal(String.fromCharCode(...w.subarray(0, 4)), 'RIFF'); assert.equal(d.getUint32(24, true), 31440);
+  assert.equal(d.getInt16(46, true), 32767); assert.equal(d.getInt16(48, true), -32767);
+});
+
+test('the same file and settings always give the same sound', () => {
+  const f = readFile(new Uint8Array(fs.readFileSync('samples/piton.bin'))), tl = registerStream(f, { hold: 2 });
+  assert.equal(hash(synth(tl.regs, tl.frames, 524)), hash(synth(tl.regs, tl.frames, 524)));
+});

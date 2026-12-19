@@ -4,7 +4,17 @@
   "type": "module",
   "description": "Builds the Binary to Atari page. The palettes, opcode table and TIA sound come from 6502.ts (MIT)",
   "license": "MIT",
-  "scripts": { "build": "make", "test": "make test" },
-  "dependencies": { "6502.ts": "1.1.4" },
-  "devDependencies": { "esbuild": "0.24.2" }
+  "scripts": {
+    "build": "make",
+    "test": "make test"
+  },
+  "dependencies": {
+    "6502.ts": "1.1.4",
+    "gifenc": "1.0.3",
+    "mp4-muxer": "5.2.2",
+    "webm-muxer": "5.1.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
 }

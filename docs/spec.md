@@ -25,18 +25,21 @@ It is a converter, not a player. It never runs the file as a program: emulators 
 
 ## Scope for v1
 
-Version 1 is one static page with three options, **Look**, **Listen** and **Watch**, an NTSC/PAL switch, and PNG, WAV, WebM and JSON export.
+Version 1 is one static page with three options, **Look**, **Listen** and **Watch**, an NTSC/PAL switch, and PNG, WAV, MP4, WebM, GIF and JSON export. The tool is the home page, with a short introduction above it, as Title Cart is. Where there is a choice of how to do something, the page offers it as an option.
 
 **In v1**
 
-- Any file up to 64 KB. Larger files are cut to their first 64 KB, and the page says so.
+- Any file. The page reads 64 KB at a time; for a larger file a **Window** slider picks which 64 KB, starting at the beginning.
 - Look: colour map (rows or Hilbert curve), sprite strip, TV frames.
 - Listen: register stream, opcode music.
 - Watch: the rolling picture with sound, in four screen looks, recorded as a video.
 - A playhead that shows, in the Look picture, which bytes are sounding.
 - One NTSC/PAL switch for colours, frame rate and audio clock.
-- Export: picture as PNG, sound as WAV, Watch as WebM, register list as JSON.
+- Export: picture as PNG, sound as WAV, Watch as MP4 or WebM video or a GIF, register list as JSON.
 - A link that carries the settings (never the file).
+- Example carts: Retroverse Studios' own games, inside the page, beside the made-up sample.
+- Compare two files: two pictures side by side, with the bytes that match dimmed.
+- Full screen, and keys for the main controls.
 
 **Not planned**
 
@@ -161,7 +164,14 @@ The effect is an old TV whose vertical hold has slipped, rolling through the car
 
 The snow uses a seeded random generator, so the same file and settings give the same video.
 
-**Recording.** **Record video** plays the sound from the starting byte and records the screen and sound together in real time, using the browser's MediaRecorder (VP9 or VP8 video, Opus audio, 640 × 576 on NTSC). It stops at the end of the sound, or when pressed again, and saves a WebM file. Browser-recorded WebM files carry no duration, so a later CLI step can remux them with ffmpeg (`ffmpeg -i in.webm -c copy out.webm`) or convert them to MP4.
+**Saving a video.** Three choices: **Format** (MP4 or WebM), **Length** (all of it, the first minute, 30 seconds or 10 seconds) and **How**:
+
+- **Fast** draws every frame and encodes it with the browser's WebCodecs, faster than real time: H.264 and AAC in MP4 (VP9 or AV1 and Opus where H.264 or AAC are missing), or VP9 and Opus in WebM, 640 × 576 on NTSC. The file has a proper duration. The muxers are mp4-muxer and webm-muxer (MIT).
+- **Live** plays the sound and records the screen in real time with MediaRecorder, for browsers without WebCodecs. Its WebM files carry no duration; `ffmpeg -i in.webm -c copy out.webm` adds one.
+
+Videos start from the byte being played from.
+
+**GIF.** A 3, 5 or 10 second loop at half size (320 × 288 on NTSC), 20 frames a second on NTSC and 25 on PAL, each frame with its own 256 colours (gifenc, MIT).
 
 **Still.** In Watch, the PNG export saves the current screen with its look applied.
 
@@ -195,14 +205,16 @@ The project can be MIT, like Title Cart and Hack Kit, because everything it need
 | Title Cart | Single-page build, licence notices, no-network rule | MIT | Michael's own |
 | Cartwright | Tracing disassembler, register names, tuning and drum tables | GPL-3.0 | GPL-3.0 only because it bundles batari Basic. The files used here are Michael's own and depend only on 6502.ts, so they can be used under MIT |
 | esbuild | Bundling the page into one file | MIT | Build time only |
+| mp4-muxer, webm-muxer 5, Vanilagy | Writing MP4 and WebM files from WebCodecs | MIT | Their author now points to Mediabunny (MPL-2.0); these MIT versions are kept so the page stays MIT |
+| gifenc 1.0.3, Matt DesLauriers | GIF export | MIT | |
 
-The built page carries every bundled package's licence text, as Title Cart's build already does. No ROMs ship with the page. Examples and tests use Retroverse Studios' own cartridges, such as *Last Spur*, and a made-up sample cart.
+The built page carries every bundled package's licence text, as Title Cart's build already does. The only ROMs in the page are Retroverse Studios' own published cartridges (*B3/S23*, *Piton*, *Dot & Dash*, *Still Life*, *Last Spur*) and a made-up sample cart. Tests use the same.
 
 ## Roadmap
 
 The prototype from the first session is now packaged the way Title Cart is: one page built from `page/` and `src/`, with WAV export, the licence notices and the no-network rule (19 December 2026). What remains of v1 is below.
 
-1. **v1, the page.** A settings link, the core split out of the page code so a CLI can share it, and tests against Retroverse ROMs.
+1. **v1, the page.** Done on 19 December 2026: the core split out of the page code into `src/core/` (checked against the first prototype's outputs), the 64 KB window, the settings link, example carts, compare, fast MP4 and WebM, GIF, full screen and keys. Left: trying it in Firefox and Safari, and Michael's own use.
 2. **v2, deeper reading and a CLI.** Items from Future work, starting with the tracing disassembler and the CLI.
 
 ## Future work
@@ -222,7 +234,6 @@ Ideas for v2 and later, roughly in order of value.
 - **Smooth scrolling.** Scroll by part of a line each frame, so the register stream rolls without small jumps.
 - **A sprite view in Watch.** Roll the sprite strip past a fixed window instead of TV lines.
 - **Title and end cards.** A few seconds of the file name and the Binary to Atari name drawn in TIA style before and after the video.
-- **Animated GIF export.** A short loop for sharing where video won't play.
 
 **Sound**
 
@@ -234,7 +245,6 @@ Ideas for v2 and later, roughly in order of value.
 
 - **CLI.** `binary-to-atari look|listen|watch rom.bin` writing PNG, WAV and MP4 (via ffmpeg), for single files or a whole folder.
 - **Contact sheet.** One image with the colour map or sprite strip of every ROM in a folder, for comparing a collection at a glance.
-- **Compare two files.** Two versions of a ROM side by side, such as NTSC and PAL releases, or two builds of a homebrew, with the differing bytes marked.
 - **Back to the console.** Save the register list as a 2600 ROM that plays the sound and shows the colour map, to run on a Harmony or UnoCart. This plays the conversion, not the original file.
 
 **Parked**
@@ -243,7 +253,6 @@ Ideas for v2 and later, roughly in order of value.
 
 ## Open questions
 
-- **Where it lives.** binary-to-atari.retroverse.studio, like the other tools?
 - **Sprite strip defaults.** Is 128 bytes per column and no flip the best first view for most ROMs? Testing on a set of homebrew ROMs will tell.
 - **Watch default.** Should Watch open with the register stream (fast, lively) or opcode music (slower, more musical)?
 - **Recording length.** Is 5 minutes the right cap for a video, or should Watch default to a shorter clip, such as the first 60 seconds?

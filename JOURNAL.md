@@ -37,3 +37,27 @@ Michael asked for the folder to go under git and onto GitHub, to be laid out the
 The first commit holds the web session's files as they came, plus this journal, `AI-USE.md` and the licence. The web conversation went into `journal-raw/`, kept private like the other projects' transcripts.
 
 The model then laid the folder out like Title Cart: `page/` and `src/` build into `site/index.html` and a copy to download, `make test` drives the page in Chrome with no window, and a Pages workflow publishes `site/`. On the way it found and removed what only made sense on claude.ai: fonts loaded from Google, an MP3 encoder fetched from a CDN (WAV export now, as the spec said), and claude.ai's own save and hot-reload hooks. It added the rule that stops the page sending anything. It checked the TIA sound port against 6502.ts's source and found it faithful, and checked that taking the opcode table straight from 6502.ts gives the same table as the prototype's copy.
+
+### The audit
+
+The model read the spec and the prototype. The TIA sound code matched 6502.ts's source line by line. What it found to fix: the claude.ai leftovers (above); all the code was one dense file, so nothing could be tested on its own or shared with a later CLI; video recorded in real time only, as WebM with no duration; no settings link yet; files over 64 KB were cut; and bank-switched carts are split into plain 4K pieces, which is wrong for 3E, 3F and E0 cartridges (already in Future work).
+
+It also said that nothing here needs a server: even a fast MP4 export can be made in the browser.
+
+### Questions and answers
+
+Michael chose:
+
+- **One page.** The tool is the home page, with a short introduction above it, like Title Cart, rather than a landing page with the tool at `/app/`.
+- **Big files:** a slider picks which 64 KB to read.
+- **Extras, all four offered:** his own carts as examples in the page, fast MP4 video, comparing two files, and full screen with keys and a GIF export.
+
+The model chose the examples from his public repos: *B3/S23* (4K), *Piton* (4K), *Dot & Dash* (8K), *Still Life* (32K) and *Last Spur* (64K), with the made-up sample first. *Wake Diver* (256K) was left out to keep the page small; any big file shows the window.
+
+The model noticed that the MIT muxers for MP4 and WebM are now deprecated in favour of Mediabunny, which is MPL-2.0. It kept the MIT versions so the page stays MIT, and said so in the spec.
+
+### The build
+
+The model split the code into `src/core/` (no page code) and the page. To be sure the split changed nothing, it ran the first prototype in Chrome, recorded a fingerprint of every picture, register list and sound for the sample cart and *Still Life*, in NTSC and PAL, and made the new core match all of them. Then it added the window, examples, compare, fast video, GIF, full screen, keys and the settings link, and grew the browser test to try each one.
+
+The test found two of the model's own mistakes. The video button only locked once the browser had said what it could encode, so a second click could start a second video. And sliding the window to the end stopped 992 bytes short of the end of the file, because windows snapped to 4K steps; the last window now ends at the end of the file.

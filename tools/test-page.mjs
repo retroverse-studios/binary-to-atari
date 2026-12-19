@@ -32,11 +32,45 @@ await c.js('document.getElementById("play").click()');
 await pick('view', 'watch'); await c.wait(150);
 must(await c.js(lit('wv')) > 500, 'Watch: a picture'); await c.shot(`${shots}/watch.png`);
 await pick('view', 'look');
-const before = new Set(fs.readdirSync(c.saved));
+const before = new Set(fs.readdirSync(c.saved)), msg = () => c.js('document.getElementById("xMsg").textContent');
 for (const id of ['xPng', 'xWav', 'xJson']) { await c.js(`document.getElementById('${id}').click()`); await c.wait(700); }
+await c.js(`document.getElementById('vLen').value = '10'`);
+for (const fmt of ['mp4', 'webm']) {
+  await c.js(`document.getElementById('vFmt').value = '${fmt}'; document.getElementById('xVid').click()`);
+  await c.wait(200); await c.until('!document.body.dataset.busy', 180000); console.log('      video:', await msg()); await c.wait(500);
+}
+await c.js(`document.getElementById('gLen').value = '3'; document.getElementById('xGif').click()`);
+await c.wait(200); await c.until('!document.body.dataset.busy', 180000); console.log('      GIF:', await msg()); await c.wait(800);
 const got = fs.readdirSync(c.saved).filter((f) => !before.has(f) && !f.startsWith('downloads.html'));
-for (const ext of ['png', 'wav', 'json']) must(got.some((f) => f.endsWith('.' + ext)), `it saves a .${ext} file`);
+for (const ext of ['png', 'wav', 'json', 'mp4', 'webm', 'gif']) must(got.some((f) => f.endsWith('.' + ext)), `it saves a .${ext} file`);
+const mp4 = got.find((f) => f.endsWith('.mp4')); if (mp4) fs.copyFileSync(path.join(c.saved, mp4), `${shots}/watch.mp4`);
+const gif = got.find((f) => f.endsWith('.gif')); if (gif) fs.copyFileSync(path.join(c.saved, gif), `${shots}/watch.gif`);
 const w = got.find((f) => f.endsWith('.wav')); if (w) { const b = fs.readFileSync(path.join(c.saved, w)); must(b.toString('latin1', 0, 4) === 'RIFF' && b.readUInt32LE(24) === 31440, 'the WAV is at the TIA rate, 31,440 a second on NTSC'); }
+const examples = await c.js('[...document.getElementById("example").options].map((o) => o.value).filter(Boolean)');
+must(examples.length >= 5, `${examples.length} example carts`);
+for (const ex of examples) {
+  await c.js(`(() => { const s = document.getElementById('example'); s.value = '${ex}'; s.dispatchEvent(new Event('change')); })()`); await c.wait(300);
+  must(await c.js(lit('cv')) > 500, `example ${ex}: ${await c.js('document.getElementById("fmeta").textContent')}`);
+}
+const big = path.join(c.saved, '../big.bin'); fs.writeFileSync(big, Buffer.from(Array.from({ length: 300000 }, (_, i) => (i * 37) ^ (i >> 9))));
+await c.choose(big); await c.wait(600);
+must(await c.js('!document.getElementById("winRow").hidden'), 'a 300,000-byte file shows the window slider');
+await c.js(`(() => { const r = document.getElementById('winRange'); r.value = r.max; r.dispatchEvent(new Event('change')); })()`); await c.wait(400);
+must(/to \$493DF of 300,000/.test(await c.js('document.getElementById("winLabel").textContent')), 'the window slides to the end: ' + await c.js('document.getElementById("winLabel").textContent'));
+await c.js(`(() => { const s = document.getElementById('example'); s.value = 'sample'; s.dispatchEvent(new Event('change')); })()`); await c.wait(300);
+const otherFile = path.join(c.saved, '../other.bin'), sample = fs.readFileSync('samples/sample-cart.bin'); const changed = Buffer.from(sample); for (let i = 0x400; i < 0x420; i++) changed[i] ^= 0xFF; fs.writeFileSync(otherFile, changed);
+{ const { root } = await c.send('DOM.getDocument'), { nodeId } = await c.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file2' }); await c.send('DOM.setFileInputFiles', { files: [otherFile], nodeId }); }
+await c.wait(600);
+must(/: 32 of 4,096 bytes differ/.test(await c.js('document.getElementById("cmpLabel").textContent')), 'compare: ' + await c.js('document.getElementById("cmpLabel").textContent'));
+await c.shot(`${shots}/compare.png`);
+await c.js('document.getElementById("cmpStop").click()');
+await c.send('Input.dispatchKeyEvent', { type: 'keyDown', key: '2', code: 'Digit2', text: '2' }); await c.send('Input.dispatchKeyEvent', { type: 'keyUp', key: '2', code: 'Digit2' }); await c.wait(200);
+must(await c.js('document.querySelector("input[name=look]:checked").value') === 'ss', 'the 2 key shows the sprite strip');
+await c.js(`(() => { const p = document.getElementById('tv-pal'); p.checked = true; p.dispatchEvent(new Event('change')); const s = document.getElementById('example'); s.value = 'piton'; s.dispatchEvent(new Event('change')); })()`);
+await c.js('document.getElementById("xLink").click()'); await c.wait(300);
+const link = await c.js('location.hash'); must(/tv=pal/.test(link) && /ex=piton/.test(link) && /look=ss/.test(link), 'the link carries the settings: ' + link.slice(0, 80) + '…');
+await c.send('Page.navigate', { url: pathToFileURL(path.resolve('site/binary-to-atari.html')).href + link }); await c.wait(300); await c.send('Page.reload'); await c.wait(1200);
+must(await c.js('document.querySelector("input[name=tv]:checked").value === "pal" && document.getElementById("example").value === "piton" && document.querySelector("input[name=look]:checked").value === "ss"'), 'opening the link brings them back');
 if (file) {
   await c.choose(file); await c.wait(800);
   must(await c.js('document.getElementById("fname").textContent') === path.basename(file), `${path.basename(file)} opens: ${await c.js('document.getElementById("fmeta").textContent')}`);
