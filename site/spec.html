@@ -17,7 +17,7 @@
   
 </div></div>
 <main class="in doc-wrap has-toc">
-  <nav class="toc" aria-label="Contents"><ol><li class="l2"><a href="#brief">Brief</a></li><li class="l2"><a href="#scope-for-v1">Scope for v1</a></li><li class="l2"><a href="#input">Input</a></li><li class="l2"><a href="#look">Look</a></li><li class="l2"><a href="#listen">Listen</a></li><li class="l2"><a href="#watch">Watch</a></li><li class="l2"><a href="#architecture">Architecture</a></li><li class="l2"><a href="#licensing-and-dependencies">Licensing and dependencies</a></li><li class="l2"><a href="#roadmap">Roadmap</a></li><li class="l2"><a href="#future-work">Future work</a></li><li class="l2"><a href="#open-questions">Open questions</a></li></ol></nav>
+  <nav class="toc" aria-label="Contents"><ol><li class="l2"><a href="#brief">Brief</a></li><li class="l2"><a href="#scope-for-v1">Scope for v1</a></li><li class="l2"><a href="#input">Input</a></li><li class="l2"><a href="#look">Look</a></li><li class="l2"><a href="#listen">Listen</a></li><li class="l2"><a href="#watch">Watch</a></li><li class="l2"><a href="#added-in-v2">Added in v2</a></li><li class="l2"><a href="#architecture">Architecture</a></li><li class="l2"><a href="#licensing-and-dependencies">Licensing and dependencies</a></li><li class="l2"><a href="#roadmap">Roadmap</a></li><li class="l2"><a href="#future-work">Future work</a></li><li class="l2"><a href="#open-questions">Open questions</a></li></ol></nav>
   <article class="doc">
 <p><em>What does your binary look, sound and play like on an Atari?</em></p>
 <p>Michael Borck · Retroverse Studios · 19 December 2026</p>
@@ -56,7 +56,7 @@
 <li>Running the file in an emulator. Plenty of emulators already play ROMs; this tool only converts.</li>
 <li>Changing bytes. Hack Kit does that for its own games.</li>
 </ul>
-<p><strong>Not in v1</strong> (see Future work)</p>
+<p><strong>Not in v1</strong> (both added in v2, below)</p>
 <ul>
 <li>Telling code from data by following the program. v1 decodes every byte as an instruction, in order.</li>
 <li>A CLI and batch export.</li>
@@ -90,7 +90,7 @@
 <tr>
 <td>64 KB</td>
 <td>Larger schemes (3E, 3F, E0 and others)</td>
-<td>4 KB pieces</td>
+<td>Their real slices (v2), or 4 KB pieces</td>
 </tr>
 <tr>
 <td>Any other size</td>
@@ -370,11 +370,40 @@
 <p>Videos start from the byte being played from.</p>
 <p><strong>GIF.</strong> A 3, 5 or 10 second loop at half size (320 × 288 on NTSC), 20 frames a second on NTSC and 25 on PAL, each frame with its own 256 colours (gifenc, MIT).</p>
 <p><strong>Still.</strong> In Watch, the PNG export saves the current screen with its look applied.</p>
+<h2 id="added-in-v2">Added in v2</h2>
+<p>Built on 19 December 2026. Where there was a choice, it became an option.</p>
+<p><strong>Reading the file</strong></p>
+<ul>
+<li><strong>Real bank layouts.</strong> The page recognises the cartridge's bank scheme from its size and the signatures 6502.ts uses (3E, 3F, E0, E7, F8, F6, F4, FE and others) and cuts the file the way that cartridge does: 2K slices for 3E and 3F, 1K for E0, 2K for E7, 4K banks for the rest. <strong>Cut into</strong> overrides it (as the cartridge does, 4K, 2K or 1K). Each slice is shown at the address it runs at, and the slice that holds the vectors at the top of the file.</li>
+<li><strong>Code versus data.</strong> A tracing disassembler, ported from Cartwright's, follows the program from its start address through jumps, branches and calls, in every bank. Bytes it reaches as instructions are code; the rest is data. The colour map can tint code and data (<strong>Mark</strong>), opcode music plays only code unless told to play every byte, and the listing shows data as <code>.byte</code> rows and names the TIA and RIOT registers. Games that jump through addresses kept in RAM or tables (<em>Last Spur</em>, <em>Still Life</em>) trace only a little of their code; the page says so.</li>
+<li><strong>Sprite finder.</strong> <strong>Guess</strong> looks for a repeating pattern in the data (same bytes a fixed distance apart, with blank rows counting less) and sets the sprite strip's column height and a start shift to match.</li>
+<li><strong>SECAM.</strong> A third TV standard: SECAM's 8 colours at PAL timing.</li>
+</ul>
+<p><strong>Watch</strong></p>
+<ul>
+<li><strong>More screen looks.</strong> <em>Through the aerial socket</em> (RF noise and ghosting), and three switches that go with any look: curved glass, colour bleed, and poor reception (a short roll and flash, like a TV changing channel).</li>
+<li><strong>Smooth scrolling</strong> (on by default): the picture rolls by part of a line each frame, following an average of where the sound is, instead of jumping a line at a time.</li>
+<li><strong>Sprite view.</strong> <em>Each line shows</em> can be one byte as an 8-pixel sprite, so Watch rolls the sprite strip past a window.</li>
+<li><strong>Title and end cards.</strong> Saved videos and GIFs can start with the file name and the kind of sound, drawn in TIA-style blocks, and end with the tool's name.</li>
+</ul>
+<p><strong>Listen</strong></p>
+<ul>
+<li><strong>Samples</strong>, a third mode: each byte is two 4-bit volumes (or one) written to AUDV0 every few TV lines, the trick games use for speech.</li>
+<li><strong>Remix</strong>, for the register stream and opcode music: tempo, swing, transpose, a scale to snap notes to (as the file has them, pentatonic, minor, major, blues, chromatic) and drums on or off. It changes the file's own score; it adds no notes or tracks. A mixer is a different tool.</li>
+<li><strong>Better tuning.</strong> When a remix moves a note, the page picks the AUDF value closest in pitch, and if that is off by half a semitone or more it tries the other pure-tone AUDC settings and takes the closest.</li>
+</ul>
+<p><strong>Output</strong></p>
+<ul>
+<li><strong>Every piece as a PNG</strong>, in a ZIP, for the colour map or sprite strip.</li>
+<li><strong>Contact sheet.</strong> Choose several files; one PNG shows a picture of each, named, in the Look settings.</li>
+<li><strong>Back to the console.</strong> Saves the conversion as a 2600 cartridge file (.a26): it plays the sound you hear in Listen (register stream or opcode music) and rolls the file's lines up the screen as Watch does, five bytes a line as background colour, playfield colour and the three playfield registers, or one byte a line as background colour. It plays the conversion, not the original file. The cartridge is 4K, 8K (F8), 16K (F6) or 32K (F4); each 4K bank holds the same small program, one stretch of the tune and the lines shown during it, and switches to the next bank at the end of its stretch. A long tune is cut at 32K and starts again. The program is <code>tools/cartridge/kernel.asm</code>, assembled with dasm when it changes; the page and CLI build cartridges without it.</li>
+<li><strong>CLI.</strong> <code>binary-to-atari look|listen|watch|sheet|rom</code> on files or folders, writing PNG (one per piece with <code>--each</code>), WAV and JSON, MP4 or WebM through ffmpeg, a contact sheet, or a cartridge. It uses the same core as the page, so the same settings give the same output. Run it with no arguments for the options.</li>
+</ul>
 <h2 id="architecture">Architecture</h2>
 <p>One core of plain functions does the work, with no page code in it. The web page and a later CLI are thin layers on that core, and one register list drives both the sound and the rolling picture.</p>
 <p><img src="assets/pages/docs-img-architecture.svg" alt="One register list drives the sound and the rolling picture" /></p>
 <p>The file is split into pieces once. Look reads the pieces directly. Listen first turns them into the register list, from raw bytes or from decoded instructions, and only the synth makes sound. The synth reports where it is: Look draws that as the playhead, and Watch rolls its TV lines to it.</p>
-<p><strong>Language.</strong> The core is TypeScript, not Python, because everything worth reusing (6502.ts, Title Cart's build, Cartwright's disassembler) is already JavaScript or TypeScript. A CLI runs the same core in Node. A PyPI package can wait or be skipped.</p>
+<p><strong>Language.</strong> The core is JavaScript (ES modules), not Python, because everything worth reusing (6502.ts, Title Cart's build, Cartwright's disassembler) is already JavaScript or TypeScript. The CLI runs the same core in Node. A PyPI package can wait or be skipped.</p>
 <p><strong>What to take from the Retroverse repos</strong></p>
 <table>
 <thead>
@@ -398,7 +427,7 @@
 <tr>
 <td>Cartwright, <code>src/lib/learn/disasm.ts</code></td>
 <td>Tracing from the vectors through jumps and calls; banks and slices (3E, 3F, E0); unused runs; register reads and writes</td>
-<td>Future work: real code versus data, per-bank listing</td>
+<td>Code versus data and real slices (v2)</td>
 </tr>
 <tr>
 <td>Cartwright, <code>src/lib/learn/hardware.ts</code></td>
@@ -460,6 +489,18 @@
 <td>MIT</td>
 <td></td>
 </tr>
+<tr>
+<td><a href="https://dasm-assembler.github.io/">dasm</a></td>
+<td>Assembling the cartridge program</td>
+<td>GPL-2.0</td>
+<td>A tool, run only when <code>tools/cartridge/kernel.asm</code> changes; its output is the project's own and is not covered by its licence</td>
+</tr>
+<tr>
+<td>ffmpeg</td>
+<td>The CLI's video</td>
+<td>LGPL/GPL</td>
+<td>Run as a separate program if it is installed; nothing of it is bundled</td>
+</tr>
 </tbody>
 </table>
 <p>The built page carries every bundled package's licence text, as Title Cart's build already does. The only ROMs in the page are Retroverse Studios' own published cartridges (<em>B3/S23</em>, <em>Piton</em>, <em>Dot &amp; Dash</em>, <em>Still Life</em>, <em>Last Spur</em>) and a made-up sample cart. Tests use the same.</p>
@@ -467,37 +508,16 @@
 <p>The prototype from the first session is now packaged the way Title Cart is: one page built from <code>page/</code> and <code>src/</code>, with WAV export, the licence notices and the no-network rule (19 December 2026). What remains of v1 is below.</p>
 <ol type="1">
 <li><strong>v1, the page.</strong> Done on 19 December 2026: the core split out of the page code into <code>src/core/</code> (checked against the first prototype's outputs), the 64 KB window, the settings link, example carts, compare, fast MP4 and WebM, GIF, full screen and keys. Left: trying it in Firefox and Safari, and Michael's own use. The spec, journal and AI statement became pages of the site, made with landing-kit, and the piece layouts above were added (19 December 2026).</li>
-<li><strong>v2, deeper reading and a CLI.</strong> Items from Future work, starting with the tracing disassembler and the CLI.</li>
+<li><strong>v2, deeper reading, more output and a CLI.</strong> Done on 19 December 2026: everything in Added in v2 above.</li>
 </ol>
 <h2 id="future-work">Future work</h2>
-<p>Ideas for v2 and later, roughly in order of value.</p>
-<p><strong>Reading the file better</strong></p>
+<p>What is left, roughly in order of value.</p>
 <ul>
-<li><strong>Code versus data.</strong> Use Cartwright's tracing disassembler to mark which bytes are code, data and unused. Opcode music can then play only real code, the colour map can tint code and data differently, and the listing becomes a proper per-bank disassembly.</li>
-<li><strong>Real bank layouts.</strong> Split 3E, 3F and E0 cartridges into their true 2K or 1K slices instead of 4 KB pieces.</li>
-<li><strong>Sprite finder.</strong> Guess the sprite height by looking for repeating patterns in the data, and set the sprite strip's column height and flip to match.</li>
-<li><strong>SECAM palette.</strong> 6502.ts also has the SECAM table, for a third TV standard.</li>
-</ul>
-<p><strong>Watch</strong></p>
-<ul>
-<li><strong>More screen looks.</strong> Screen curvature, colour bleed between neighbouring pixels, an RF interference pattern, and the brief roll and flash of a TV changing channel at the start.</li>
-<li><strong>Smooth scrolling.</strong> Scroll by part of a line each frame, so the register stream rolls without small jumps.</li>
-<li><strong>A sprite view in Watch.</strong> Roll the sprite strip past a fixed window instead of TV lines.</li>
-<li><strong>Title and end cards.</strong> A few seconds of the file name and the Binary to Atari name drawn in TIA style before and after the video.</li>
-</ul>
-<p><strong>Sound</strong></p>
-<ul>
-<li><strong>More scales and voices.</strong> A choice of scale (major, minor, blues), and other mappings from instructions to sound.</li>
-<li><strong>Remix.</strong> Make the sound more like music without losing the file: tempo, transpose, a choice of scale, swing, and which voices play (notes, drums, both). Kept on the page as Listen options. A mixer with several tracks, where the file is one part of an arrangement, is a different tool, perhaps one that hands its result to Cartwright's Music tab.</li>
-<li><strong>Better tuning.</strong> Use TIAtune-style tuning for more in-tune notes.</li>
-<li><strong>A third Listen mode.</strong> Treat each byte as one sample of 4-bit volume (the trick 2600 games use for digitised speech) for a harsher, raw sound.</li>
-</ul>
-<p><strong>Output and tooling</strong></p>
-<ul>
-<li><strong>CLI.</strong> <code>binary-to-atari look|listen|watch rom.bin</code> writing PNG, WAV and MP4 (via ffmpeg), for single files or a whole folder.</li>
-<li><strong>Every piece as its own PNG.</strong> One PNG for each 4 KB piece, saved together as a ZIP.</li>
-<li><strong>Contact sheet.</strong> One image with the colour map or sprite strip of every ROM in a folder, for comparing a collection at a glance.</li>
-<li><strong>Back to the console.</strong> Save the register list as a 2600 ROM that plays the sound and shows the colour map, to run on a Harmony or UnoCart. This plays the conversion, not the original file.</li>
+<li><strong>Firefox and Safari.</strong> The browser test runs in Chrome only.</li>
+<li><strong>Tracing through RAM.</strong> Follow jumps whose address is built in RAM or read from a table, so cartridges like <em>Last Spur</em> show their code.</li>
+<li><strong>More from the cartridge.</strong> The sprite view and the samples mode in Back to the console; samples need a program that changes the volume many times a line.</li>
+<li><strong>Other voices.</strong> More ways to map instructions to sound in opcode music.</li>
+<li><strong>A mixer.</strong> Several tracks, with a file as one part of an arrangement, perhaps handing its result to Cartwright's Music tab. A different tool.</li>
 </ul>
 <p><strong>Parked</strong></p>
 <ul>

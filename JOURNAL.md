@@ -30,7 +30,7 @@ The model suggested alternatives (Any Cart, Byte Telly, Cart Scope, ROM Radio, T
 
 Byte Telly raised the idea of a movie. The model proposed a rolling picture: the TV lines scroll up in step with the sound, and the line in the middle is the one being heard. Michael asked for it as a third view, Watch, with screen looks ("static or scanlines or something"): clean, scanlines, CRT glow, poor reception. He ruled out running the uploaded ROM: "there are plenty of other ways to play the ROM, this is just a project to convert to image, sound and video." Future ideas went into the spec.
 
-## 2026-12-19, session 2 (Claude Code): into git
+## 2026-12-19, session 2 (in the terminal): into git
 
 Michael asked for the folder to go under git and onto GitHub, to be laid out the way his other tools are, for an audit of the spec and code, and then for questions before building on. "In most cases if there is a choice to do it one way or another, let's make it an option so the user can choose." He asked whether everything can stay in the browser, with a FastAPI app on his server as a fallback.
 
@@ -71,3 +71,19 @@ He asked about big cartridges, whose colour map is many small squares, one for e
 All four became options under **Pieces**: in a row (as before), square grid, one at a time (with a slider and a Flip through button, following the sound while it plays), and blended into one. A blended colour map averages the pieces' colours; a blended sprite strip lights a pixel more brightly the more pieces have that bit set. A switch dims the bytes that every piece shares, so what differs between banks stands out. A new save makes a GIF with one frame per piece. One PNG per piece, in a ZIP, went into Future work.
 
 He also wondered about remixing the sound into an instrumental by changing the rhythm or the pitch, perhaps as a separate tool. The model suggested keeping simple remix options (tempo, transpose, scale, swing, which voices play) in Listen, and leaving a mixer with several tracks to a separate tool. Both went into Future work, as a suggestion for him to decide.
+
+## 19 December 2026, later still: all of v2
+
+Michael asked for all of v2. For Listen he wanted only simple remix options, "tempo, transpose, scale, swing and drums", working on the file's own score by changing its notes, with no note editing: "leave to a full mixer style app, not this app".
+
+The model built it in five steps, committing after each: the reading (bank schemes, the trace, the sprite finder, SECAM), Listen (samples, remix, tuning), Watch (screen looks, smooth scrolling, sprite view, cards), output (the command-line tool, a ZIP of every piece, a contact sheet), and Back to the console. The spec's Added in v2 section describes each.
+
+Things that came up on the way:
+
+- With bank schemes found, *Still Life* and *Last Spur* turned out to be 3E cartridges, so they now show as 2K slices. The check against the first prototype now asks for 4K pieces, the way the prototype read every file.
+- The trace finds only 1 to 2 per cent of the code in those two games, because they reach their slices through addresses kept in RAM or tables. The page says so, and following those jumps went into Future work.
+- Remix leaves samples alone: samples change the volume many times a frame, so tempo and notes do not apply. For the same reason a cartridge cannot be made from samples, and the button says why.
+- The cartridge's first build made 261-line frames, one short of NTSC, and a frame of 264 lines where it switched banks. The model lengthened the wait below the picture by one timer step and moved the bank switch inside that wait; every frame then measured 262 lines through all eight banks, and 312 on PAL.
+- The model's first try at the cartridge's source was kept out of git by the rule that keeps other people's ROMs out (`rom/`), so the folder became `tools/cartridge/`.
+
+A saved cartridge holds up to 32K. *Piton*'s opcode music, two minutes long, fits its first 68 seconds and then starts again; the sample cart's register stream and *Last Spur*'s opcode music fit whole.

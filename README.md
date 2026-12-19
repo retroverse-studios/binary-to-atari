@@ -17,16 +17,32 @@ make serve    # http://localhost:8601
 make pages    # the spec, journal and AI statement as pages of the site (needs ../landing-kit and pandoc)
 ```
 
+## From the command line
+
+The same readings for one file or a whole folder, with Node (and ffmpeg for video):
+
+```
+node cli/binary-to-atari.mjs look game.bin --each           # a PNG for each piece
+node cli/binary-to-atari.mjs listen game.bin --listen ops --scale-to major --json
+node cli/binary-to-atari.mjs watch game.bin --seconds 30 --curve
+node cli/binary-to-atari.mjs sheet my-roms/ -o sheet.png    # one picture of every file
+node cli/binary-to-atari.mjs rom game.bin                   # a 2600 cartridge that plays the conversion
+```
+
+Run it with no arguments for every option. `npm link` puts it on your path as `binary-to-atari`.
+
 | Path | What it is |
 | --- | --- |
 | [`docs/spec.md`](docs/spec.md) | Brief, spec, roadmap and future work |
 | [`page/page.html`](page/page.html) | The page's markup and styles. `site/` is built from it |
-| [`src/core/`](src/core/) | Reading the file, the 6502 decode, the pictures, the register lists and the TIA synth. No page code, so tests (and a CLI later) can use it |
+| [`src/core/`](src/core/) | Reading the file, bank schemes, the trace, the pictures, the register lists, remix, the TIA synth, the Watch screen and the cartridge builder. No page code, so the tests and the CLI use it too |
 | [`src/app.js`](src/app.js) | The page's code: the controls, playback, compare, saving |
-| [`src/screen.js`](src/screen.js), [`src/video.js`](src/video.js), [`src/gif.js`](src/gif.js) | The Watch screen looks, and saving it as a video or a GIF |
+| [`src/video.js`](src/video.js), [`src/gif.js`](src/gif.js) | Saving Watch as a video or a GIF |
+| [`cli/`](cli/) | The command-line tool |
+| [`tools/cartridge/kernel.asm`](tools/cartridge/kernel.asm) | The program inside a saved cartridge ([`tools/build-rom-kernel.mjs`](tools/build-rom-kernel.mjs) assembles it with dasm) |
 | [`src/build.mjs`](src/build.mjs) | Bundles it all into one HTML file, with the licence texts at its foot |
 | [`samples/`](samples/) | The example carts: Retroverse Studios' own games and a made-up sample ([`tools/make-sample-cart.py`](tools/make-sample-cart.py) assembles it) |
-| [`test/`](test/) | Checks of the core, against outputs recorded from the first prototype |
+| [`test/`](test/) | Checks of the core (against outputs recorded from the first prototype), the CLI, and saved cartridges run in an emulator |
 | [`tools/test-page.mjs`](tools/test-page.mjs) | The browser test behind `make test` |
 | [`JOURNAL.md`](JOURNAL.md) | What was asked, tried and decided |
 
