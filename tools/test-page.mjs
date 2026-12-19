@@ -91,6 +91,13 @@ await c.js('document.getElementById("xPcGif").click()'); await c.wait(200); awai
 const pg = fs.readdirSync(c.saved).find((f) => !beforePg.has(f) && f.endsWith('pieces ntsc.gif'));
 must(pg && fs.readFileSync(path.join(c.saved, pg)).toString('latin1', 0, 6) === 'GIF89a', 'it saves a GIF of the pieces: ' + pg); if (pg) fs.copyFileSync(path.join(c.saved, pg), `${shots}/pieces.gif`);
 await c.js(`(() => { const s = document.getElementById('pcLay'); s.value = 'row'; s.dispatchEvent(new Event('input')); })()`);
+{ const before = new Set(fs.readdirSync(c.saved)); await c.js('document.getElementById("xZip").click()'); await c.wait(300); await c.until('!document.body.dataset.busy', 60000); await c.wait(500);
+  const z = fs.readdirSync(c.saved).find((f) => !before.has(f) && f.endsWith('.zip')), b = z && fs.readFileSync(path.join(c.saved, z));
+  const n = b ? b.readUInt16LE(b.length - 12) : 0; must(n === 32, `every piece as a PNG, in a ZIP: ${z} with ${n} pictures`); if (z) fs.copyFileSync(path.join(c.saved, z), `${shots}/pieces.zip`); }
+{ const before = new Set(fs.readdirSync(c.saved)), { root } = await c.send('DOM.getDocument'), { nodeId } = await c.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file3' });
+  await c.send('DOM.setFileInputFiles', { files: fs.readdirSync('samples').filter((f) => f.endsWith('.bin') && !f.startsWith('._')).map((f) => path.resolve('samples', f)), nodeId });
+  await c.wait(300); await c.until('!document.body.dataset.busy', 60000); await c.wait(500);
+  const sh = fs.readdirSync(c.saved).find((f) => !before.has(f) && f.startsWith('contact sheet')); must(!!sh, 'a contact sheet of the six carts: ' + sh); if (sh) fs.copyFileSync(path.join(c.saved, sh), `${shots}/contact-sheet.png`); }
 for (const m of ['tint', 'data']) { await set('mark', m); must(await c.js(lit('cv')) > 300, `code and data ${m}`); await c.shot(`${shots}/mark-${m}.png`, true); }
 await set('mark', 'none');
 const big = path.join(c.saved, '../big.bin'); fs.writeFileSync(big, Buffer.from(Array.from({ length: 300000 }, (_, i) => (i * 37) ^ (i >> 9))));

@@ -9,12 +9,14 @@ import { guessSprites } from './core/sprites.js';
 import { colourMap, spriteStrip, tvFrame, tvFrameCount, watchPixels } from './core/look.js';
 import { registerStream, opcodeMusic, MAX_FRAMES } from './core/listen.js';
 import { synth, wav, MIX } from './core/tia.js';
-import { remix, sampleStream } from './core/remix.js';
+import { open, timeline } from './core/pipeline.js';
 import { screenPixels, SX, SY } from './core/screen.js';
 import { titleCard, endCard } from './core/cards.js';
 import { videoSupport, renderVideo, recordVideo } from './video.js';
 import { renderGif } from './gif.js';
 import { settingsHash, applyHash } from './settings.js';
+import { zip } from './core/zip.js';
+import { contactSheet } from './core/sheet.js';
 
 const EXAMPLES = EXAMPLE_CARTS;   // put in by the build: [{ id, title, note, link, b64 }]
 const OTHER = 1 << 24;            // in a comparison, bytes of the second file are numbered from here
@@ -44,7 +46,7 @@ function load(all, name, example = null, { at = 0, win = 0 } = {}) {
 
 function openWindow(start, at = 0) {
   stop();
-  S.f = readFile(S.all, start, { split: $('split').value, scheme: S.scheme }); S.insAll = decode(S.f); S.tr = trace(S.f); S.insTr = decodeTraced(S.f, S.tr.kind);
+  S.F = open(S.all, { start, split: $('split').value, scheme: S.scheme }); S.f = S.F.f; S.insAll = S.F.insAll; S.tr = S.F.tr; S.insTr = S.F.insTr;
   S.startByte = Math.min(at, Math.max(0, S.f.bytes.length - 1));
   if (S.other) S.other.f = readFile(S.other.all, S.f.start, { split: S.f.pieces[0].size });
   const f = S.f;
@@ -231,30 +233,16 @@ function listing(g) {
 // ---------- listen ----------
 function buildTimeline() {
   stop();
-  const mode = radio('listen'), tv = tvName(), f = S.f;
+  const mode = radio('listen'), tv = tvName();
   $('opt-reg').hidden = mode !== 'reg'; $('opt-ops').hidden = mode !== 'ops'; $('opt-smp').hidden = mode !== 'smp'; $('remixBox').hidden = mode === 'smp';
-  const spf = samplesPerFrame(tv);
-  let tl;
-  if (mode === 'smp') {
-    const lines = +$('smpLines').value; $('smpLinesN').textContent = lines;
-    tl = sampleStream(f, { from: S.startByte, lines, both: $('smpBoth').checked, spf, maxFrames: MAX_FRAMES, MIX });
-    $('lsAbout').textContent = `Each byte is ${$('smpBoth').checked ? 'two 4-bit volumes, high half first' : 'one 4-bit volume, its high half'}, written to AUDV0 every ${lines} TV line${lines > 1 ? 's' : ''} with AUDC0 at 0: the way 2600 games play speech. Unused runs are one short rest.`;
-    S.tl = { ...tl, fps: TV[tv].fps, spf, rate: sampleRate(tv) };
-    S.playByte = -1; updatePlay(0); listing(S.startByte); return;
-  }
-  if (mode === 'reg') {
-    const hold = +$('regHold').value, one = $('regOne').checked; $('regHoldN').textContent = hold;
-    tl = registerStream(f, { from: S.startByte, hold, oneChannel: one });
-    $('lsAbout').textContent = `Each frame plays the next ${one ? 3 : 6} bytes as ${one ? 'AUDC0, AUDF0, AUDV0' : 'AUDC0, AUDF0, AUDV0, AUDC1, AUDF1, AUDV1'}. Unused runs are one short rest.`;
-  } else {
-    const step = +$('opsStep').value; $('opsStepN').textContent = step;
-    const code = $('opsWhat').value === 'code' && S.tr.entries >= 16;
-    tl = opcodeMusic(f, code ? S.insTr : S.insAll, { from: S.startByte, step });
-    $('lsAbout').textContent = ($('opsWhat').value === 'code' && !code ? 'The trace found almost no code here, so every byte plays. ' : '') + 'Loads, stores and arithmetic play notes on channel 0; branches, jumps and returns play drums on channel 1; BRK ($00) and NOP rest. Unused runs are one short rest.';
-  }
-  const r = remixSettings(), beat = mode === 'ops' ? +$('opsStep').value : 6;
-  tl = remix(tl, { ...r, beat, clock: sampleRate(tv), maxFrames: MAX_FRAMES });
-  S.tl = { ...tl, fps: TV[tv].fps, spf, rate: sampleRate(tv), pcm: synth(tl.regs, tl.frames, spf) };
+  const o = { mode, from: S.startByte, hold: +$('regHold').value, oneChannel: $('regOne').checked, step: +$('opsStep').value, opsWhat: $('opsWhat').value, lines: +$('smpLines').value, both: $('smpBoth').checked, remix: remixSettings() };
+  $('regHoldN').textContent = o.hold; $('opsStepN').textContent = o.step; $('smpLinesN').textContent = o.lines;
+  S.tl = timeline(S.F, tv, o);
+  $('lsAbout').textContent = mode === 'smp'
+    ? `Each byte is ${o.both ? 'two 4-bit volumes, high half first' : 'one 4-bit volume, its high half'}, written to AUDV0 every ${o.lines} TV line${o.lines > 1 ? 's' : ''} with AUDC0 at 0: the way 2600 games play speech. Unused runs are one short rest.`
+    : mode === 'reg'
+      ? `Each frame plays the next ${o.oneChannel ? 3 : 6} bytes as ${o.oneChannel ? 'AUDC0, AUDF0, AUDV0' : 'AUDC0, AUDF0, AUDV0, AUDC1, AUDF1, AUDV1'}. Unused runs are one short rest.`
+      : (S.tl.allBytes ? 'The trace found almost no code here, so every byte plays. ' : '') + 'Loads, stores and arithmetic play notes on channel 0; branches, jumps and returns play drums on channel 1; BRK ($00) and NOP rest. Unused runs are one short rest.';
   S.playByte = -1; updatePlay(0); listing(S.startByte);
 }
 
@@ -364,7 +352,7 @@ function save(filename, blob) {
   msg('Saved ' + filename);
 }
 const base = () => (S.name || 'file').replace(/\.[^.]*$/, '').replace(/[^\w -]+/g, '_');
-const busy = (on) => { S.busy = on; document.body.dataset.busy = on ? '1' : ''; for (const id of ['xVid', 'xGif', 'xPcGif']) $(id).disabled = on; };
+const busy = (on) => { S.busy = on; document.body.dataset.busy = on ? '1' : ''; for (const id of ['xVid', 'xGif', 'xPcGif', 'xZip', 'xSheet']) $(id).disabled = on; };
 
 $('xPng').onclick = () => {
   if (radio('view') === 'watch') { $('wv').toBlob((bl) => save(`${base()} watch ${tvName()}.png`, bl), 'image/png'); return; }
@@ -451,6 +439,50 @@ $('xPcGif').onclick = async () => {
     const blob = await renderGif({ canvas, width: canvas.width, height: canvas.height, frames: Ls.length, draw, delay: +$('pgDelay').value, onProgress: (p) => msg(`Making the GIF… ${Math.round(p * 100)}%`) });
     save(`${base()} ${mode} pieces ${tvName()}.gif`, blob);
   } catch (e) { msg('The GIF could not be made: ' + e.message); }
+  busy(false);
+};
+
+// A Look picture as PNG bytes, scaled up by a whole number to about `size` pixels.
+function pngOf(L, size) {
+  const k = Math.max(1, Math.floor(size / Math.max(L.w * L.sx, L.h))), c = document.createElement('canvas'), t = document.createElement('canvas');
+  t.width = L.w; t.height = L.h; t.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(L.px.buffer.slice(0)), L.w, L.h), 0, 0);
+  c.width = L.w * L.sx * k; c.height = L.h * k; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(t, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(async (b) => ok(new Uint8Array(await b.arrayBuffer())), 'image/png'));
+}
+
+$('xZip').onclick = async () => {
+  if (S.busy || !S.f) return;
+  const f = S.f, mode = radio('look') === 'ss' ? 'ss' : 'cm', files = [];
+  busy(true);
+  try {
+    for (let k = 0; k < f.pieces.length; k++) {
+      const L = lookOf(f, false, { mode, pieces: 'one', one: k, kind: S.tr.kind });
+      files.push({ name: `${base()} piece ${String(k).padStart(2, '0')} $${hex(f.start + f.pieces[k].off, 5)} ${mode}.png`, data: await pngOf(L, 512) });
+      msg(`Making the pictures… ${k + 1} of ${f.pieces.length}`);
+    }
+    save(`${base()} ${mode} pieces ${tvName()}.zip`, new Blob([zip(files)], { type: 'application/zip' }));
+  } catch (e) { msg('The ZIP could not be made: ' + e.message); }
+  busy(false);
+};
+
+$('xSheet').onclick = () => $('file3').click();
+$('file3').onchange = async (e) => {
+  const list = [...e.target.files]; e.target.value = ''; if (!list.length || S.busy) return;
+  busy(true);
+  try {
+    const mode = radio('look'), items = [];
+    for (const file of list) {
+      const F = open(new Uint8Array(await file.arrayBuffer()), { split: $('split').value });
+      const o = { pieces: $('pcLay').value === 'row' ? 'grid' : $('pcLay').value, dimShared: $('pcDim').checked, mark: $('mark').value, kind: F.tr.kind };
+      const L = mode === 'ss' ? spriteStrip(F.f, pal().u32, { height: +$('ssH').value, flip: $('ssFlip').checked, wide: $('ssWide').checked, colour: +$('ssCol').value, ...o })
+        : mode === 'tv' ? tvFrame(F.f, pal().u32, tvName(), { bgOnly: $('tvBg').checked, mirror: $('tvMir').checked })
+        : colourMap(F.f, pal().u32, { layout: $('cmLayout').value, ...o });
+      items.push({ name: file.name, L });
+    }
+    const s = contactSheet(items, { tile: 256 }), c = document.createElement('canvas'); c.width = s.w; c.height = s.h;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(s.px.buffer), s.w, s.h), 0, 0);
+    await new Promise((ok) => c.toBlob((b) => { save(`contact sheet ${mode} ${tvName()}.png`, b); ok(); }, 'image/png'));
+  } catch (err) { msg('The contact sheet could not be made: ' + err.message); }
   busy(false);
 };
 

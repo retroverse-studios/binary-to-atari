@@ -64,3 +64,20 @@ export function endCard(pal, tv, frame) {
     { text: 'BINARY-TO-ATARI.RETROVERSE.STUDIO', scale: 1, hue: 0x0e >> 1 },
   ], frame);
 }
+
+// Text on any picture `w` wide: letters 2 pixels to a font dot, centred in `width` from x,
+// with its top at y. Long text is cut with two dots.
+export function label(px, w, text, x, y, width, colour, scale = 2) {
+  const per = 4 * scale, fit = Math.max(1, Math.floor(width / per));
+  let t = text.toUpperCase().replace(/[^A-Z0-9.\-:/_()&+,'!? ]/g, '?');
+  if (t.length > fit) t = t.slice(0, Math.max(1, fit - 2)) + '..';
+  const x0 = x + Math.floor((width - t.length * per + scale) / 2), h = px.length / w;
+  [...t].forEach((ch, k) => {
+    const g = FONT[ch] ?? FONT['?'];
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (g[r * 3 + c] === '1')
+      for (let dy = 0; dy < scale; dy++) for (let dx = 0; dx < scale; dx++) {
+        const xx = x0 + k * per + c * scale + dx, yy = y + r * scale + dy;
+        if (xx >= 0 && xx < w && yy >= 0 && yy < h) px[yy * w + xx] = colour;
+      }
+  });
+}
