@@ -30,6 +30,8 @@ const tvName = () => radio('tv');
 const pal = () => PALETTES[tvName()];
 const msg = (t) => { $('xMsg').textContent = t; };
 const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+// An example cart, unpacked from the gzip the build stored it in.
+const unpack = async (ex) => new Uint8Array(await new Response(new Blob([fromB64(ex.b64)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 
 const S = {
   all: new Uint8Array(0), name: '', example: null, f: null, ins: null, other: null,
@@ -72,10 +74,12 @@ function windowLabel() {
   $('winLabel').textContent = `bytes $${hex(s, 5)} to $${hex(e - 1, 5)} of ${S.all.length.toLocaleString()}`;
 }
 
-async function openFile(file) { if (file) load(new Uint8Array(await file.arrayBuffer()), file.name); }
-function openExample(id) {
+// Each open takes a ticket, so a slow one finishing after a later choice is dropped.
+let ticket = 0;
+async function openFile(file) { if (!file) return; const n = ++ticket, b = new Uint8Array(await file.arrayBuffer()); if (n === ticket) load(b, file.name); }
+async function openExample(id) {
   const ex = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0];
-  load(fromB64(ex.b64), ex.file, ex);
+  const n = ++ticket, b = await unpack(ex); if (n === ticket) load(b, ex.file, ex);
 }
 
 function pieces() {
@@ -545,4 +549,4 @@ addEventListener('keydown', (e) => {
 // Settings from a link, then the example it names (or the sample cart).
 const linked = applyHash(location.hash);
 const first = EXAMPLES.find((e) => e.id === linked.ex) ?? EXAMPLES[0];
-load(fromB64(first.b64), first.file, first, linked);
+unpack(first).then((b) => load(b, first.file, first, linked));

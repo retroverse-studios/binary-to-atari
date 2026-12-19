@@ -39,5 +39,19 @@
     "title": "Last Spur (64K)",
     "note": "An open-world frontier Western. Its cartridge swaps 2K slices (3E), and the page reads it that way.",
     "link": "https://retroverse-studios.github.io/last-spur/"
+  },
+  {
+    "id": "many-worlds",
+    "file": "many-worlds.bin",
+    "title": "Many Worlds (128K)",
+    "note": "Six small worlds of left-or-right choices, a new tale every run. A 3E cartridge of 2K slices: move the window to see past the first 64 KB.",
+    "link": "https://many-worlds.retroverse.studio/"
+  },
+  {
+    "id": "wake-diver",
+    "file": "wake-diver.bin",
+    "title": "Wake Diver (256K)",
+    "note": "First-person salvage dives in six dead ships. A 3E cartridge of 2K slices, the biggest here: move the window to see all four 64 KB parts.",
+    "link": "https://wake-diver.retroverse.studio/"
   }
 ]

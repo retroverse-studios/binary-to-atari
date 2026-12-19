@@ -87,3 +87,5 @@ Things that came up on the way:
 - The model's first try at the cartridge's source was kept out of git by the rule that keeps other people's ROMs out (`rom/`), so the folder became `tools/cartridge/`.
 
 A saved cartridge holds up to 32K. *Piton*'s opcode music, two minutes long, fits its first 68 seconds and then starts again; the sample cart's register stream and *Last Spur*'s opcode music fit whole.
+
+Afterwards Michael asked why *Wake Diver* (256K) was not an example. The model had left it out to keep the page small. He wanted a 128K and a 256K cart among the examples, because people use what they can see. The model added *Many Worlds* (128K) and *Wake Diver* (256K), both 3E, and stored every example gzipped in the page, which the browser unpacks when one is chosen. A 256K cart packs to about 22 KB, so the page went from 321 KB to 267 KB with both added. *Wake Diver* is now the example that shows the 64 KB window. Unpacking made opening an example take a moment, and the test of the settings link caught a link made before the new cart had loaded. Each open now takes a ticket, so a slow open that finishes after a later choice is dropped.

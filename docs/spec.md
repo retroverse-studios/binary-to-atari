@@ -252,7 +252,7 @@ The project can be MIT, like Title Cart and Hack Kit, because everything it need
 | [dasm](https://dasm-assembler.github.io/) | Assembling the cartridge program | GPL-2.0 | A tool, run only when `tools/cartridge/kernel.asm` changes; its output is the project's own and is not covered by its licence |
 | ffmpeg | The CLI's video | LGPL/GPL | Run as a separate program if it is installed; nothing of it is bundled |
 
-The built page carries every bundled package's licence text, as Title Cart's build already does. The only ROMs in the page are Retroverse Studios' own published cartridges (*B3/S23*, *Piton*, *Dot & Dash*, *Still Life*, *Last Spur*) and a made-up sample cart. Tests use the same.
+The built page carries every bundled package's licence text, as Title Cart's build already does. The only ROMs in the page are Retroverse Studios' own published cartridges (*B3/S23*, *Piton*, *Dot & Dash*, *Still Life*, *Last Spur*, *Many Worlds* and *Wake Diver*), stored gzipped and unpacked in the browser, and a made-up sample cart. Tests use the same.
 
 ## Roadmap
 

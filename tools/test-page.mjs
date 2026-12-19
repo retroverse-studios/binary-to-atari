@@ -68,10 +68,16 @@ const mp4 = got.find((f) => f.endsWith('.mp4')); if (mp4) fs.copyFileSync(path.j
 const gif = got.find((f) => f.endsWith('.gif')); if (gif) fs.copyFileSync(path.join(c.saved, gif), `${shots}/watch.gif`);
 const w = got.find((f) => f.endsWith('.wav')); if (w) { const b = fs.readFileSync(path.join(c.saved, w)); must(b.toString('latin1', 0, 4) === 'RIFF' && b.readUInt32LE(24) === 31440, 'the WAV is at the TIA rate, 31,440 a second on NTSC'); }
 const examples = await c.js('[...document.getElementById("example").options].map((o) => o.value).filter(Boolean)');
-must(examples.length >= 5, `${examples.length} example carts`);
+must(examples.length >= 8, `${examples.length} example carts`);
 for (const ex of examples) {
   await c.js(`(() => { const s = document.getElementById('example'); s.value = '${ex}'; s.dispatchEvent(new Event('change')); })()`); await c.wait(300);
   must(await c.js(lit('cv')) > 500, `example ${ex}: ${await c.js('document.getElementById("fmeta").textContent')}`);
+  if (ex === 'wake-diver') {
+    must(await c.js('!document.getElementById("winRow").hidden && +document.getElementById("winRange").max > 0'), 'Wake Diver shows the window slider: ' + await c.js('document.getElementById("winLabel").textContent'));
+    await c.js(`(() => { const r = document.getElementById('winRange'); r.value = r.max; r.dispatchEvent(new Event('input')); })()`); await c.wait(400);
+    must((await c.js('document.getElementById("winLabel").textContent')).includes('$3FFFF of 262,144'), 'Wake Diver, last window: ' + await c.js('document.getElementById("winLabel").textContent'));
+    await c.shot(`${shots}/wake-diver-last-window.png`);
+  }
 }
 await c.js(`(() => { const s = document.getElementById('example'); s.value = 'last-spur'; s.dispatchEvent(new Event('change')); })()`); await c.wait(300);
 must(await c.js('!document.getElementById("opt-pc").hidden'), 'a cart of many pieces offers the piece layouts');
@@ -117,7 +123,7 @@ await c.shot(`${shots}/compare.png`);
 await c.js('document.getElementById("cmpStop").click()');
 await c.send('Input.dispatchKeyEvent', { type: 'keyDown', key: '2', code: 'Digit2', text: '2' }); await c.send('Input.dispatchKeyEvent', { type: 'keyUp', key: '2', code: 'Digit2' }); await c.wait(200);
 must(await c.js('document.querySelector("input[name=look]:checked").value') === 'ss', 'the 2 key shows the sprite strip');
-await c.js(`(() => { const p = document.getElementById('tv-pal'); p.checked = true; p.dispatchEvent(new Event('change')); const s = document.getElementById('example'); s.value = 'piton'; s.dispatchEvent(new Event('change')); })()`);
+await c.js(`(() => { const p = document.getElementById('tv-pal'); p.checked = true; p.dispatchEvent(new Event('change')); const s = document.getElementById('example'); s.value = 'piton'; s.dispatchEvent(new Event('change')); })()`); await c.wait(300);
 await c.js('document.getElementById("xLink").click()'); await c.wait(300);
 const link = await c.js('location.hash'); must(/tv=pal/.test(link) && /ex=piton/.test(link) && /look=ss/.test(link), 'the link carries the settings: ' + link.slice(0, 80) + '…');
 await c.send('Page.navigate', { url: pathToFileURL(path.resolve('site/binary-to-atari.html')).href + link }); await c.wait(300); await c.send('Page.reload'); await c.wait(1200);
