@@ -88,12 +88,12 @@ export function remix(T, { tempo = 1, swing = 0, transpose = 0, scale = 'as', dr
 // steady at the volume: the trick 2600 games use for speech. `lines`: how many TV lines each
 // volume lasts. Returns samples straight away, with a register list a frame at a time for the
 // picture and the saved JSON.
-export function sampleStream(f, { from = 0, lines = 2, both = true, spf, maxFrames = 18000, MIX }) {
+export function sampleStream(f, { from = 0, lines = 2, both = true, runs = false, spf, maxFrames = 18000, MIX }) {
   const b = f.bytes, n = b.length, per = 2 * lines, cap = Math.floor(maxFrames * spf / per);
   // The volumes to play, and the byte each came from; an unused run is one frame of silence.
   const vol = [], from_ = [];
   for (let i = from; i < n && vol.length < cap;) {
-    if (f.unused[i]) { let j = i; while (j < n && f.unused[j]) j++; for (let k = 0; k < Math.ceil(spf / per); k++) { vol.push(0); from_.push(i); } i = j; continue; }
+    if (f.unused[i] && !runs) { let j = i; while (j < n && f.unused[j]) j++; for (let k = 0; k < Math.ceil(spf / per); k++) { vol.push(0); from_.push(i); } i = j; continue; }
     vol.push(b[i] >> 4); from_.push(i);
     if (both) { vol.push(b[i] & 15); from_.push(i); }
     i++;

@@ -14,6 +14,7 @@ import { watchPixels } from '../src/core/look.js';
 import { screenPixels, SX, SY } from '../src/core/screen.js';
 import { titleCard, endCard } from '../src/core/cards.js';
 import { contactSheet } from '../src/core/sheet.js';
+import { postcard } from '../src/core/postcard.js';
 import { png } from './png.mjs';
 
 const HELP = `binary-to-atari: any file as an Atari 2600 would show and play it
@@ -23,6 +24,7 @@ const HELP = `binary-to-atari: any file as an Atari 2600 would show and play it
   binary-to-atari watch  FILE|FOLDER...   the rolling TV picture with its sound (MP4 or WebM, needs ffmpeg)
   binary-to-atari sheet  FILE|FOLDER...   one picture of every file, named (PNG)
   binary-to-atari rom    FILE|FOLDER...   a 2600 cartridge that plays the sound and rolls the picture
+  binary-to-atari postcard FILE|FOLDER... one 1200 x 630 picture to post: the Look picture, the name, the sound's shape
 
 For every command
   --tv ntsc|pal|secam       TV standard (ntsc)
@@ -44,7 +46,7 @@ listen, watch and rom
   --listen reg|ops|smp      register stream, opcode music or samples (reg)
   --hold N --one-channel    register stream
   --step N --every-byte     opcode music (plays only traced code unless --every-byte)
-  --lines N --high-only     samples
+  --lines N --high-only --runs   samples (--runs: play long runs of one value too)
   --tempo P --swing P --transpose N --scale-to as|penta|minor|major|blues|chromatic --no-drums
   --json                    listen: also the register list
 
@@ -53,11 +55,15 @@ watch
   --look off|scan|crt|static|rf   (crt)   --curve --bleed --tune --no-smooth --no-cards
   --lines-of 5|1|sprite     what each TV line shows (5)
   --format mp4|webm         (mp4)
+
+rom
+  --max-banks 1|2|4|8       the largest cartridge: 4K, 8K, 16K or 32K (8)
+  --lines-of 5|1 --mirror   what each TV line shows, as in Watch
 `;
 
 // ---------- arguments ----------
 const argv = process.argv.slice(2), cmd = argv.shift();
-const BOOL = new Set(['dim', 'flip', 'narrow', 'bg', 'mirror', 'each', 'one-channel', 'every-byte', 'high-only', 'no-drums', 'json', 'curve', 'bleed', 'tune', 'no-smooth', 'no-cards']);
+const BOOL = new Set(['dim', 'flip', 'narrow', 'bg', 'mirror', 'each', 'one-channel', 'every-byte', 'high-only', 'no-drums', 'json', 'curve', 'bleed', 'tune', 'no-smooth', 'no-cards', 'runs']);
 const flags = {}, files = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -72,7 +78,7 @@ for (let i = 0; i < argv.length; i++) {
 const num = (k, d) => (flags[k] === undefined ? d : Number(flags[k]));
 const str = (k, d) => (flags[k] === undefined || flags[k] === true ? d : String(flags[k]));
 
-if (!cmd || cmd === 'help' || cmd === '--help' || !['look', 'listen', 'watch', 'sheet', 'rom'].includes(cmd) || !files.length) {
+if (!cmd || cmd === 'help' || cmd === '--help' || !['look', 'listen', 'watch', 'sheet', 'rom', 'postcard'].includes(cmd) || !files.length) {
   console.log(HELP); process.exit(cmd && cmd !== 'help' && cmd !== '--help' ? 1 : 0);
 }
 
@@ -99,7 +105,7 @@ function lookSettings(F, defaults = {}) {
 function listenSettings() {
   return {
     mode: str('listen', 'reg'), hold: num('hold', 1), oneChannel: !!flags['one-channel'], step: num('step', 4), opsWhat: flags['every-byte'] ? 'all' : 'code',
-    lines: num('lines', 2), both: !flags['high-only'],
+    lines: num('lines', 2), both: !flags['high-only'], runs: !!flags.runs,
     remix: { tempo: num('tempo', 100) / 100, swing: num('swing', 0) / 100, transpose: num('transpose', 0), scale: str('scale-to', 'as'), drums: !flags['no-drums'] },
   };
 }
@@ -129,10 +135,15 @@ async function run() {
       }
     } else if (cmd === 'watch') {
       await watch(file, F);
+    } else if (cmd === 'postcard') {
+      const ls = listenSettings(), T = timeline(F, tv, ls), k = F.f.kind.split(':')[0].replace(/ in 4K pieces.*/, '');
+      const what = `${/^[A-Z0-9+]+$/.test(k) ? k + ' cartridge' : k}, ${{ reg: 'register stream', ops: 'opcode music', smp: 'samples' }[ls.mode]}`;
+      const p = postcard({ L: picture(F, pal, tv, lookSettings(F)), name: path.basename(file), what, pcm: T.pcm, bytes: F.f.bytes, pal });
+      write(outFor(file, ` postcard ${tv}.png`), png(p.px, p.w, p.h));
     } else if (cmd === 'rom') {
       const ls = listenSettings(), T = timeline(F, tv, ls), lines = str('lines-of', '5');
       const { buildRom } = await import('../src/core/rom.js');
-      const r = buildRom(F.f, T, { tv, bpl: lines === '1' ? 1 : 5 });
+      const r = buildRom(F.f, T, { tv, bpl: lines === '1' ? 1 : 5, mirror: !!flags.mirror, maxBanks: num('max-banks', 8) });
       write(outFor(file, ` ${ls.mode} ${tv}.a26`), r.bytes);
       console.log(`  ${r.seconds.toFixed(1)} s of ${(T.frames / T.fps).toFixed(1)} s fit in ${r.bytes.length / 1024}K (${r.scheme})`);
     }

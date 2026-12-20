@@ -19,14 +19,15 @@ export function open(all, { start = 0, split = 'auto', scheme = detectScheme(all
 export const LISTEN_DEFAULTS = { mode: 'reg', from: 0, hold: 1, oneChannel: false, step: 4, opsWhat: 'code', lines: 2, both: true, remix: {} };
 
 // The sound and its register list: { regs, marks, frames, pcm, fps, spf, rate, capped, allBytes }.
-// allBytes: true when opcode music was asked to play only code but the trace found almost none.
+// allBytes: true when opcode music was asked to play only code but the file is no cartridge or
+// the trace found almost none.
 export function timeline(F, tv, settings = {}) {
   const o = { ...LISTEN_DEFAULTS, ...settings }, f = F.f, spf = samplesPerFrame(tv), rate = sampleRate(tv), fps = TV[tv].fps;
-  if (o.mode === 'smp') return { ...sampleStream(f, { from: o.from, lines: o.lines, both: o.both, spf, maxFrames: MAX_FRAMES, MIX }), fps, spf, rate };
+  if (o.mode === 'smp') return { ...sampleStream(f, { from: o.from, lines: o.lines, both: o.both, runs: o.runs, spf, maxFrames: MAX_FRAMES, MIX }), fps, spf, rate };
   let tl, allBytes = false;
   if (o.mode === 'reg') tl = registerStream(f, { from: o.from, hold: o.hold, oneChannel: o.oneChannel });
   else {
-    const code = o.opsWhat === 'code' && F.tr.entries >= 16; allBytes = o.opsWhat === 'code' && !code;
+    const code = o.opsWhat === 'code' && F.tr.entries >= 16 && F.scheme !== 'raw';   // a file that is no cartridge has no program to follow allBytes = o.opsWhat === 'code' && !code;
     tl = opcodeMusic(f, code ? F.insTr : F.insAll, { from: o.from, step: o.step });
   }
   tl = remix(tl, { ...o.remix, beat: o.mode === 'ops' ? o.step : 6, clock: rate, maxFrames: MAX_FRAMES });
