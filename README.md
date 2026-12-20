@@ -27,6 +27,7 @@ node cli/binary-to-atari.mjs listen game.bin --listen ops --scale-to major --jso
 node cli/binary-to-atari.mjs watch game.bin --seconds 30 --curve
 node cli/binary-to-atari.mjs sheet my-roms/ -o sheet.png    # one picture of every file
 node cli/binary-to-atari.mjs rom game.bin                   # a 2600 cartridge that plays the conversion
+node cli/binary-to-atari.mjs postcard game.bin              # one picture to post
 ```
 
 Run it with no arguments for every option. `npm link` puts it on your path as `binary-to-atari`.
@@ -41,7 +42,7 @@ Run it with no arguments for every option. `npm link` puts it on your path as `b
 | [`cli/`](cli/) | The command-line tool |
 | [`tools/cartridge/kernel.asm`](tools/cartridge/kernel.asm) | The program inside a saved cartridge ([`tools/build-rom-kernel.mjs`](tools/build-rom-kernel.mjs) assembles it with dasm) |
 | [`src/build.mjs`](src/build.mjs) | Bundles it all into one HTML file, with the licence texts at its foot |
-| [`samples/`](samples/) | The example carts: Retroverse Studios' own games and a made-up sample ([`tools/make-sample-cart.py`](tools/make-sample-cart.py) assembles it) |
+| [`samples/`](samples/) | The examples: Retroverse Studios' own games, a made-up sample cart ([`tools/make-sample-cart.py`](tools/make-sample-cart.py) assembles it), and everyday files made from our own material ([`tools/make-everyday.mjs`](tools/make-everyday.mjs)) |
 | [`test/`](test/) | Checks of the core (against outputs recorded from the first prototype), the CLI, and saved cartridges run in an emulator |
 | [`tools/test-page.mjs`](tools/test-page.mjs) | The browser test behind `make test` |
 | [`JOURNAL.md`](JOURNAL.md) | What was asked, tried and decided |

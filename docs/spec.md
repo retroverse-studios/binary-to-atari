@@ -217,6 +217,18 @@ Built on 19 December 2026. Where there was a choice, it became an option.
 - **Back to the console.** Saves the conversion as a 2600 cartridge file (.a26): it plays the sound you hear in Listen (register stream or opcode music) and rolls the file's lines up the screen as Watch does, five bytes a line as background colour, playfield colour and the three playfield registers, or one byte a line as background colour. It plays the conversion, not the original file. The cartridge is 4K, 8K (F8), 16K (F6) or 32K (F4); each 4K bank holds the same small program, one stretch of the tune and the lines shown during it, and switches to the next bank at the end of its stretch. A long tune is cut at 32K and starts again. The program is `tools/cartridge/kernel.asm`, assembled with dasm when it changes; the page and CLI build cartridges without it.
 - **CLI.** `binary-to-atari look|listen|watch|sheet|rom` on files or folders, writing PNG (one per piece with `--each`), WAV and JSON, MP4 or WebM through ffmpeg, a contact sheet, or a cartridge. It uses the same core as the page, so the same settings give the same output. Run it with no arguments for the options.
 
+## Added after v2
+
+Built on 20 December 2026, from the model's suggestions, all of which Michael chose to build.
+
+- **Type text.** A box for typing anything, read as a file of its letters (UTF-8). A few words make a tiny file, so an option repeats them once, to 1K or to 4K (the default). Typed text is always read as plain bytes, never as a cartridge, and is never put in a link.
+- **Postcard.** One 1200 × 630 PNG to post: the Look picture, the file's name, what was played, and the sound's shape coloured by the file's bytes, in the cards' TIA-style letters. The CLI makes one with `postcard`.
+- **Title Cart hand-off.** *Give it a title in Title Cart* makes a 4K cartridge of the conversion and opens [Title Cart](https://title-cart.retroverse.studio/) with it in the link, after `#rom=`, which the browser keeps to itself. Title Cart opens it as a dropped file. The cartridge button gained a size option (up to 4K, 8K, 16K or 32K).
+- **Everyday files.** Examples beside the carts, made from this project's own material by `tools/make-everyday.mjs`: a PNG (the sample cart's postcard), a WAV of the sample cart's sound, the MIT licence as plain text, and this page itself. The WAV is 8-bit at one sample per TV line, and opening it sets Listen to play it back at 4 bits.
+- **Long runs in Samples.** An option to play runs of one value instead of a short rest, which a WAV needs: a square wave is long runs.
+- **Files that are not cartridges** play every byte in opcode music, since there is no program to follow.
+- **Examples stored gzipped** and unpacked in the browser, which made room for *Many Worlds* (128K) and *Wake Diver* (256K).
+
 ## Architecture
 
 One core of plain functions does the work, with no page code in it. The web page and a later CLI are thin layers on that core, and one register list drives both the sound and the rolling picture.
@@ -266,7 +278,7 @@ The prototype from the first session is now packaged the way Title Cart is: one 
 
 What is left, roughly in order of value.
 
-- **Firefox and Safari.** The browser test runs in Chrome only.
+- **Firefox and Safari.** The browser test runs in Chrome only. Firefox, run with no window, draws the page and its first example.
 - **Tracing through RAM.** Follow jumps whose address is built in RAM or read from a table, so cartridges like *Last Spur* show their code.
 - **More from the cartridge.** The sprite view and the samples mode in Back to the console; samples need a program that changes the volume many times a line.
 - **Other voices.** More ways to map instructions to sound in opcode music.

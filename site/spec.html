@@ -17,7 +17,7 @@
   
 </div></div>
 <main class="in doc-wrap has-toc">
-  <nav class="toc" aria-label="Contents"><ol><li class="l2"><a href="#brief">Brief</a></li><li class="l2"><a href="#scope-for-v1">Scope for v1</a></li><li class="l2"><a href="#input">Input</a></li><li class="l2"><a href="#look">Look</a></li><li class="l2"><a href="#listen">Listen</a></li><li class="l2"><a href="#watch">Watch</a></li><li class="l2"><a href="#added-in-v2">Added in v2</a></li><li class="l2"><a href="#architecture">Architecture</a></li><li class="l2"><a href="#licensing-and-dependencies">Licensing and dependencies</a></li><li class="l2"><a href="#roadmap">Roadmap</a></li><li class="l2"><a href="#future-work">Future work</a></li><li class="l2"><a href="#open-questions">Open questions</a></li></ol></nav>
+  <nav class="toc" aria-label="Contents"><ol><li class="l2"><a href="#brief">Brief</a></li><li class="l2"><a href="#scope-for-v1">Scope for v1</a></li><li class="l2"><a href="#input">Input</a></li><li class="l2"><a href="#look">Look</a></li><li class="l2"><a href="#listen">Listen</a></li><li class="l2"><a href="#watch">Watch</a></li><li class="l2"><a href="#added-in-v2">Added in v2</a></li><li class="l2"><a href="#added-after-v2">Added after v2</a></li><li class="l2"><a href="#architecture">Architecture</a></li><li class="l2"><a href="#licensing-and-dependencies">Licensing and dependencies</a></li><li class="l2"><a href="#roadmap">Roadmap</a></li><li class="l2"><a href="#future-work">Future work</a></li><li class="l2"><a href="#open-questions">Open questions</a></li></ol></nav>
   <article class="doc">
 <p><em>What does your binary look, sound and play like on an Atari?</em></p>
 <p>Michael Borck · Retroverse Studios · 19 December 2026</p>
@@ -399,6 +399,17 @@
 <li><strong>Back to the console.</strong> Saves the conversion as a 2600 cartridge file (.a26): it plays the sound you hear in Listen (register stream or opcode music) and rolls the file's lines up the screen as Watch does, five bytes a line as background colour, playfield colour and the three playfield registers, or one byte a line as background colour. It plays the conversion, not the original file. The cartridge is 4K, 8K (F8), 16K (F6) or 32K (F4); each 4K bank holds the same small program, one stretch of the tune and the lines shown during it, and switches to the next bank at the end of its stretch. A long tune is cut at 32K and starts again. The program is <code>tools/cartridge/kernel.asm</code>, assembled with dasm when it changes; the page and CLI build cartridges without it.</li>
 <li><strong>CLI.</strong> <code>binary-to-atari look|listen|watch|sheet|rom</code> on files or folders, writing PNG (one per piece with <code>--each</code>), WAV and JSON, MP4 or WebM through ffmpeg, a contact sheet, or a cartridge. It uses the same core as the page, so the same settings give the same output. Run it with no arguments for the options.</li>
 </ul>
+<h2 id="added-after-v2">Added after v2</h2>
+<p>Built on 20 December 2026, from the model's suggestions, all of which Michael chose to build.</p>
+<ul>
+<li><strong>Type text.</strong> A box for typing anything, read as a file of its letters (UTF-8). A few words make a tiny file, so an option repeats them once, to 1K or to 4K (the default). Typed text is always read as plain bytes, never as a cartridge, and is never put in a link.</li>
+<li><strong>Postcard.</strong> One 1200 × 630 PNG to post: the Look picture, the file's name, what was played, and the sound's shape coloured by the file's bytes, in the cards' TIA-style letters. The CLI makes one with <code>postcard</code>.</li>
+<li><strong>Title Cart hand-off.</strong> <em>Give it a title in Title Cart</em> makes a 4K cartridge of the conversion and opens <a href="https://title-cart.retroverse.studio/">Title Cart</a> with it in the link, after <code>#rom=</code>, which the browser keeps to itself. Title Cart opens it as a dropped file. The cartridge button gained a size option (up to 4K, 8K, 16K or 32K).</li>
+<li><strong>Everyday files.</strong> Examples beside the carts, made from this project's own material by <code>tools/make-everyday.mjs</code>: a PNG (the sample cart's postcard), a WAV of the sample cart's sound, the MIT licence as plain text, and this page itself. The WAV is 8-bit at one sample per TV line, and opening it sets Listen to play it back at 4 bits.</li>
+<li><strong>Long runs in Samples.</strong> An option to play runs of one value instead of a short rest, which a WAV needs: a square wave is long runs.</li>
+<li><strong>Files that are not cartridges</strong> play every byte in opcode music, since there is no program to follow.</li>
+<li><strong>Examples stored gzipped</strong> and unpacked in the browser, which made room for <em>Many Worlds</em> (128K) and <em>Wake Diver</em> (256K).</li>
+</ul>
 <h2 id="architecture">Architecture</h2>
 <p>One core of plain functions does the work, with no page code in it. The web page and a later CLI are thin layers on that core, and one register list drives both the sound and the rolling picture.</p>
 <p><img src="assets/pages/docs-img-architecture.svg" alt="One register list drives the sound and the rolling picture" /></p>
@@ -513,7 +524,7 @@
 <h2 id="future-work">Future work</h2>
 <p>What is left, roughly in order of value.</p>
 <ul>
-<li><strong>Firefox and Safari.</strong> The browser test runs in Chrome only.</li>
+<li><strong>Firefox and Safari.</strong> The browser test runs in Chrome only. Firefox, run with no window, draws the page and its first example.</li>
 <li><strong>Tracing through RAM.</strong> Follow jumps whose address is built in RAM or read from a table, so cartridges like <em>Last Spur</em> show their code.</li>
 <li><strong>More from the cartridge.</strong> The sprite view and the samples mode in Back to the console; samples need a program that changes the volume many times a line.</li>
 <li><strong>Other voices.</strong> More ways to map instructions to sound in opcode music.</li>

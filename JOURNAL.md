@@ -89,3 +89,14 @@ Things that came up on the way:
 A saved cartridge holds up to 32K. *Piton*'s opcode music, two minutes long, fits its first 68 seconds and then starts again; the sample cart's register stream and *Last Spur*'s opcode music fit whole.
 
 Afterwards Michael asked why *Wake Diver* (256K) was not an example. The model had left it out to keep the page small. He wanted a 128K and a 256K cart among the examples, because people use what they can see. The model added *Many Worlds* (128K) and *Wake Diver* (256K), both 3E, and stored every example gzipped in the page, which the browser unpacks when one is chosen. A 256K cart packs to about 22 KB, so the page went from 321 KB to 267 KB with both added. *Wake Diver* is now the example that shows the 64 KB window. Unpacking made opening an example take a moment, and the test of the settings link caught a link made before the new cart had loaded. Each open now takes a ticket, so a slow open that finishes after a later choice is dropped.
+
+## 20 December 2026: typed text, postcards, Title Cart and everyday files
+
+Michael asked for other ideas that keep the page simple. The model suggested five: a box to type text into, a postcard picture to post, handing a cartridge to Title Cart for a title screen, everyday files (a picture, a sound, text, the page itself) as examples, and trying Firefox and Safari. He chose to build all of them, and will try Firefox and Safari himself.
+
+- **Title Cart** takes only 2K and 4K games and adds its own bank. Before building the button, the model made 4K cartridges of three examples and ran them through Title Cart's own test: all three took a title. Title Cart then learnt to open a game handed over in its link (its own repo has the details).
+- **The WAV example** was meant to play back in Samples mode. The first check said it did not: its output hardly followed the wave (a correlation of 0.09). A TIA tone is a square wave, so its WAV is long runs of one value, and Samples plays any run of 16 or more as a short rest, which threw the timing out. Samples gained an option to play long runs, the WAV example turns it on, and the check then passed.
+- **The text example's note** first said most of its bytes fall in four hues. Measured, four hues held 85%; five hold 97%, and the note says that.
+- **Typed text repeated to 4K** was read as a 4K cartridge, and opcode music traced 1.1 seconds of "code" in it. Typed text is now always plain bytes, and any file that is not a cartridge plays every byte in opcode music.
+- The browser test's later steps assumed opcode music and a keyboard free for the keys, so after the WAV example and the text box it now puts both back.
+- Firefox, run with no window, drew the page and its first example.
