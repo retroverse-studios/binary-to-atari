@@ -1,6 +1,6 @@
 // The settings a link can carry, in the part of the address after #. Never the file: only
 // which example cart is open, if one is, and the byte to play from.
-const CONTROLS = ['split', 'pcLay', 'pcOne', 'pcDim', 'pgDelay', 'cmLayout', 'ssH', 'ssShift', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'wLines', 'wMir', 'wCrt', 'wSmooth', 'wCurve', 'wBleed', 'wTune', 'vCards', 'regHold', 'regOne', 'opsStep', 'opsWhat', 'listWhat', 'mark', 'smpLines', 'smpBoth', 'rTempo', 'rSwing', 'rTrans', 'rScale', 'rDrums', 'vFmt', 'vLen', 'vHow', 'gLen'];
+const CONTROLS = ['split', 'pcLay', 'pcOne', 'pcDim', 'pgDelay', 'cmLayout', 'ssH', 'ssShift', 'ssFlip', 'ssWide', 'ssCol', 'tvBg', 'tvMir', 'wLines', 'wMir', 'wCrt', 'wSmooth', 'wCurve', 'wBleed', 'wTune', 'vCards', 'regHold', 'regOne', 'opsStep', 'opsWhat', 'listWhat', 'mark', 'smpLines', 'smpBoth', 'smpRuns', 'romMax', 'textRep', 'rTempo', 'rSwing', 'rTrans', 'rScale', 'rDrums', 'vFmt', 'vLen', 'vHow', 'gLen'];
 const RADIOS = ['tv', 'view', 'look', 'listen'];
 
 export function settingsHash(extra = {}) {

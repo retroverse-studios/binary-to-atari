@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 
 // The example carts, Retroverse Studios' own games, go inside the page, gzipped (a 256K cart
 // packs to about 22 KB); the browser unpacks one when it is chosen, with no network.
-const examples = JSON.parse(fs.readFileSync('samples/examples.json', 'utf8')).map((e) => ({ ...e, b64: gzipSync(fs.readFileSync('samples/' + e.file), { level: 9 }).toString('base64') }));
+const examples = JSON.parse(fs.readFileSync('samples/examples.json', 'utf8')).map((e) => ({ ...e, b64: e.self ? '' : gzipSync(fs.readFileSync('samples/' + e.file), { level: 9 }).toString('base64') }));
 const r = await build({
   entryPoints: ['src/app.js'], bundle: true, minify: true, format: 'iife', write: false, metafile: true,
   legalComments: 'inline', define: { EXAMPLE_CARTS: JSON.stringify(examples) },

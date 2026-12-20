@@ -18,6 +18,7 @@ import { settingsHash, applyHash } from './settings.js';
 import { zip } from './core/zip.js';
 import { contactSheet } from './core/sheet.js';
 import { buildRom } from './core/rom.js';
+import { postcard } from './core/postcard.js';
 
 const EXAMPLES = EXAMPLE_CARTS;   // put in by the build: [{ id, title, note, link, b64 }]
 const OTHER = 1 << 24;            // in a comparison, bytes of the second file are numbered from here
@@ -31,6 +32,8 @@ const pal = () => PALETTES[tvName()];
 const msg = (t) => { $('xMsg').textContent = t; };
 const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 // An example cart, unpacked from the gzip the build stored it in.
+// This page itself, as the browser holds it.
+const thisPage = () => new TextEncoder().encode('<!DOCTYPE html>\n' + document.documentElement.outerHTML);
 const unpack = async (ex) => new Uint8Array(await new Response(new Blob([fromB64(ex.b64)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 
 const S = {
@@ -40,9 +43,9 @@ const S = {
 };
 
 // ---------- opening a file ----------
-function load(all, name, example = null, { at = 0, win = 0 } = {}) {
+function load(all, name, example = null, { at = 0, win = 0, scheme = null } = {}) {
   stop();
-  S.all = all; S.name = name; S.example = example; S.hoverByte = -1; S.scheme = detectScheme(all);
+  S.all = all; S.name = name; S.example = example; S.hoverByte = -1; S.scheme = scheme ?? detectScheme(all);
   $('example').value = example?.id ?? '';
   openWindow(win * PIECE, at);
 }
@@ -79,7 +82,8 @@ let ticket = 0;
 async function openFile(file) { if (!file) return; const n = ++ticket, b = new Uint8Array(await file.arrayBuffer()); if (n === ticket) load(b, file.name); }
 async function openExample(id) {
   const ex = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0];
-  const n = ++ticket, b = await unpack(ex); if (n === ticket) load(b, ex.file, ex);
+  if (ex.settings) applyHash(ex.settings);          // the settings that show this example best
+  const n = ++ticket, b = ex.self ? thisPage() : await unpack(ex); if (n === ticket) load(b, ex.file, ex);
 }
 
 function pieces() {
@@ -240,15 +244,15 @@ function buildTimeline() {
   stop();
   const mode = radio('listen'), tv = tvName();
   $('opt-reg').hidden = mode !== 'reg'; $('opt-ops').hidden = mode !== 'ops'; $('opt-smp').hidden = mode !== 'smp'; $('remixBox').hidden = mode === 'smp';
-  const o = { mode, from: S.startByte, hold: +$('regHold').value, oneChannel: $('regOne').checked, step: +$('opsStep').value, opsWhat: $('opsWhat').value, lines: +$('smpLines').value, both: $('smpBoth').checked, remix: remixSettings() };
+  const o = { mode, from: S.startByte, hold: +$('regHold').value, oneChannel: $('regOne').checked, step: +$('opsStep').value, opsWhat: $('opsWhat').value, lines: +$('smpLines').value, both: $('smpBoth').checked, runs: $('smpRuns').checked, remix: remixSettings() };
   $('regHoldN').textContent = o.hold; $('opsStepN').textContent = o.step; $('smpLinesN').textContent = o.lines;
   S.tl = timeline(S.F, tv, o);
   $('lsAbout').textContent = mode === 'smp'
     ? `Each byte is ${o.both ? 'two 4-bit volumes, high half first' : 'one 4-bit volume, its high half'}, written to AUDV0 every ${o.lines} TV line${o.lines > 1 ? 's' : ''} with AUDC0 at 0: the way 2600 games play speech. Unused runs are one short rest.`
     : mode === 'reg'
       ? `Each frame plays the next ${o.oneChannel ? 3 : 6} bytes as ${o.oneChannel ? 'AUDC0, AUDF0, AUDV0' : 'AUDC0, AUDF0, AUDV0, AUDC1, AUDF1, AUDV1'}. Unused runs are one short rest.`
-      : (S.tl.allBytes ? 'The trace found almost no code here, so every byte plays. ' : '') + 'Loads, stores and arithmetic play notes on channel 0; branches, jumps and returns play drums on channel 1; BRK ($00) and NOP rest. Unused runs are one short rest.';
-  $('xRom').disabled = S.busy || mode === 'smp'; $('xRom').title = mode === 'smp' ? 'Samples change the volume several times a TV line; a cartridge made here sets the sound once a frame, so choose the register stream or opcode music' : '';
+      : (S.tl.allBytes ? (S.scheme === 'raw' ? 'This is not a cartridge, so there is no program to follow and every byte plays. ' : 'The trace found almost no code here, so every byte plays. ') : '') + 'Loads, stores and arithmetic play notes on channel 0; branches, jumps and returns play drums on channel 1; BRK ($00) and NOP rest. Unused runs are one short rest.';
+  $('xTitle').disabled = $('xRom').disabled = S.busy || mode === 'smp'; $('xTitle').title = $('xRom').title = mode === 'smp' ? 'Samples change the volume several times a TV line; a cartridge made here sets the sound once a frame, so choose the register stream or opcode music' : '';
   S.playByte = -1; updatePlay(0); listing(S.startByte);
 }
 
@@ -358,7 +362,7 @@ function save(filename, blob) {
   msg('Saved ' + filename);
 }
 const base = () => (S.name || 'file').replace(/\.[^.]*$/, '').replace(/[^\w -]+/g, '_');
-const busy = (on) => { S.busy = on; document.body.dataset.busy = on ? '1' : ''; for (const id of ['xVid', 'xGif', 'xPcGif', 'xZip', 'xSheet', 'xRom']) $(id).disabled = on || (id === 'xRom' && radio('listen') === 'smp'); };
+const busy = (on) => { S.busy = on; document.body.dataset.busy = on ? '1' : ''; for (const id of ['xVid', 'xGif', 'xPcGif', 'xZip', 'xSheet', 'xRom', 'xTitle', 'xCard']) $(id).disabled = on || ((id === 'xRom' || id === 'xTitle') && radio('listen') === 'smp'); };
 
 $('xPng').onclick = () => {
   if (radio('view') === 'watch') { $('wv').toBlob((bl) => save(`${base()} watch ${tvName()}.png`, bl), 'image/png'); return; }
@@ -367,11 +371,25 @@ $('xPng').onclick = () => {
   c.toBlob((bl) => save(`${base()} ${radio('look')} ${tvName()}${S.other ? ' compare' : ''}.png`, bl), 'image/png');
 };
 $('xWav').onclick = () => { const T = S.tl; if (T && T.frames) save(`${base()} ${radio('listen')} ${tvName()}.wav`, new Blob([wav(T.pcm, T.rate)], { type: 'audio/wav' })); };
+const cartridge = (maxBanks) => buildRom(S.f, S.tl, { tv: tvName(), bpl: $('wLines').value === '1' ? 1 : 5, mirror: $('wMir').checked, maxBanks });
 $('xRom').onclick = () => {
   const T = S.tl; if (!T || !T.frames || radio('listen') === 'smp') return;
-  const l = $('wLines').value, r = buildRom(S.f, T, { tv: tvName(), bpl: l === '1' ? 1 : 5, mirror: $('wMir').checked });
+  const r = cartridge(+$('romMax').value);
   save(`${base()} ${radio('listen')} ${tvName()}.a26`, new Blob([r.bytes], { type: 'application/octet-stream' }));
   msg(`Saved a ${r.bytes.length / 1024}K cartridge (${r.scheme}) with ${r.seconds.toFixed(1)} s${r.whole ? ', all of it' : ` of the ${(T.frames / T.fps).toFixed(1)} s`}. It starts again at the end.`);
+};
+$('xTitle').onclick = () => {
+  const T = S.tl; if (!T || !T.frames || radio('listen') === 'smp') return;
+  const r = cartridge(1), b64 = btoa(String.fromCharCode(...r.bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  window.open(`https://title-cart.retroverse.studio/#rom=${b64}&name=${encodeURIComponent(`${base()} ${radio('listen')} ${tvName()}.a26`)}`, '_blank', 'noopener');
+  msg(`Opened Title Cart with a 4K cartridge of ${r.seconds.toFixed(1)} s${r.whole ? '' : ` (of ${(T.frames / T.fps).toFixed(1)} s)`}.`);
+};
+$('xCard').onclick = () => {
+  if (!S.look) return;
+  const k = S.f.kind.split(':')[0].replace(/ in 4K pieces.*/, ''), what = `${/^[A-Z0-9+]+$/.test(k) ? k + ' cartridge' : k}, ${LISTEN_NAMES[radio('listen')]}`;
+  const p = postcard({ L: S.look, name: S.name || 'file', what, pcm: S.tl?.pcm, bytes: S.f.bytes, pal: pal().u32 }), c = document.createElement('canvas');
+  c.width = p.w; c.height = p.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p.px.buffer), p.w, p.h), 0, 0);
+  c.toBlob((bl) => save(`${base()} postcard ${tvName()}.png`, bl), 'image/png');
 };
 $('xJson').onclick = () => {
   const T = S.tl, frames = []; for (let f = 0; f < T.frames; f++) frames.push([...T.regs.subarray(f * 6, f * 6 + 6)]);
@@ -514,7 +532,22 @@ $('file2').onchange = (e) => { openOther(e.target.files[0]); e.target.value = ''
 $('cmpStop').onclick = () => { S.other = null; compareLabel(); applyView(); render(); };
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
-for (const ex of EXAMPLES) { const o = document.createElement('option'); o.value = ex.id; o.textContent = ex.title; $('example').append(o); }
+for (const [group, label] of [['cart', 'Retroverse carts'], ['file', 'Everyday files']]) {
+  const g = document.createElement('optgroup'); g.label = label;
+  for (const ex of EXAMPLES.filter((e) => (e.group ?? 'cart') === group)) { const o = document.createElement('option'); o.value = ex.id; o.textContent = ex.title; g.append(o); }
+  $('example').append(g);
+}
+
+// ---------- typed text ----------
+let typing = 0;
+function loadText() {
+  const t = new TextEncoder().encode($('textIn').value || ' '), fill = +$('textRep').value, n = Math.max(t.length, fill), b = new Uint8Array(n);
+  for (let i = 0; i < n; i += t.length) b.set(t.subarray(0, Math.min(t.length, n - i)), i);
+  ++ticket; load(b, $('textIn').value.trim().replace(/\s+/g, ' ').slice(0, 40) || 'typed text', null, { scheme: 'raw' });   // text, never a cartridge
+}
+$('typeBtn').onclick = () => { $('textRow').hidden = false; loadText(); $('textIn').focus(); $('textIn').select(); };
+$('textIn').oninput = () => { clearTimeout(typing); typing = setTimeout(loadText, 250); };
+$('textRep').onchange = loadText;
 $('example').onchange = (e) => { if (e.target.value) openExample(e.target.value); };
 $('winRange').addEventListener('input', windowLabel);
 $('split').addEventListener('input', () => openWindow(S.f.start, S.startByte));

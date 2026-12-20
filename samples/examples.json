@@ -53,5 +53,35 @@
     "title": "Wake Diver (256K)",
     "note": "First-person salvage dives in six dead ships. A 3E cartridge of 2K slices, the biggest here: move the window to see all four 64 KB parts.",
     "link": "https://wake-diver.retroverse.studio/"
+  },
+  {
+    "id": "picture",
+    "group": "file",
+    "file": "picture.png",
+    "title": "A PNG picture",
+    "note": "The sample cart's postcard, saved by this page. A PNG's pixels are compressed, so most of its bytes look like noise: compressed files look this way."
+  },
+  {
+    "id": "sound",
+    "group": "file",
+    "file": "sound.wav",
+    "title": "A WAV sound",
+    "note": "Two seconds of the sample cart's sound, 8-bit, one sample per TV line. Listen is set to Samples, 1 line, the high half of each byte, with long runs played, so you hear the wave back at 4 bits.",
+    "settings": "listen=smp&smpLines=1&smpBoth=0&smpRuns=1"
+  },
+  {
+    "id": "text",
+    "group": "file",
+    "file": "text.txt",
+    "title": "Plain text",
+    "note": "This project's MIT licence. Letters, spaces and full stops are a small set of byte values: 97% of the bytes fall in five of the TV's 16 hues."
+  },
+  {
+    "id": "this-page",
+    "group": "file",
+    "self": true,
+    "file": "binary-to-atari.html",
+    "title": "This page",
+    "note": "The HTML of this very page, as your browser holds it: the markup, then the bundled code and the example files packed as text."
   }
 ]

@@ -52,6 +52,7 @@ main{max-width:1240px;margin:0 auto;padding:18px 16px 40px;display:grid;grid-tem
 .row label.chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
 .fileline .cut{margin-left:auto;font-size:14px;color:var(--mute)}.fileline .cut select{min-height:36px}
 .row .inl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#textIn{flex:1 1 320px;min-height:64px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;color:inherit;resize:vertical}
 .remix{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}.remix summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px;font-weight:600}
 .row input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 .row input[type=range]{accent-color:var(--acc);width:140px}
@@ -112,7 +113,8 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
       <input type="file" id="file" hidden>
       <input type="file" id="file2" hidden>
       <button class="go" id="open">Open a file</button>
-      <select id="example" aria-label="Try an example cart"><option value="">Try a cart…</option></select>
+      <button id="typeBtn">Type text</button>
+      <select id="example" aria-label="Try an example cart"><option value="">Try an example…</option></select>
       <div class="seg" role="radiogroup" aria-label="TV standard">
         <input type="radio" name="tv" id="tv-ntsc" value="ntsc" checked><label for="tv-ntsc">NTSC</label>
         <input type="radio" name="tv" id="tv-pal" value="pal"><label for="tv-pal">PAL</label>
@@ -132,6 +134,11 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
       <label>Window <input type="range" id="winRange" min="0" max="0" step="1" value="0"></label>
       <span class="mono" id="winLabel"></span>
       <span class="hint" style="margin:0">The page reads 64 KB at a time. Slide to read another part of the file.</span>
+    </div>
+    <div class="row" id="textRow" hidden>
+      <textarea id="textIn" aria-label="Text to read as a file" spellcheck="false">Hello from the Atari 2600!</textarea>
+      <label>Repeat <select id="textRep"><option value="1">once</option><option value="1024">to fill 1K</option><option value="4096" selected>to fill 4K</option></select></label>
+      <span class="hint" style="margin:0;flex-basis:100%">Each letter is one byte (UTF-8), read as any file is. A few words make a tiny file, so repeating them gives a picture and a tune long enough to see and hear. Nothing you type leaves the page or goes in a link.</span>
     </div>
     <div class="row" id="cmpRow" hidden>
       <span id="cmpLabel"></span>
@@ -219,6 +226,7 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
     <div class="row" id="opt-smp" hidden>
       <label>Each volume <input type="range" id="smpLines" min="1" max="8" value="2"> <span id="smpLinesN" class="mono">2</span> lines</label>
       <label class="chk"><input type="checkbox" id="smpBoth" checked> Both halves of each byte</label>
+      <label class="chk"><input type="checkbox" id="smpRuns"> Play long runs of one value too</label>
     </div>
     <p class="hint" id="lsAbout"></p>
     <details class="remix" id="remixBox">
@@ -262,10 +270,16 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
       <button id="xWav">Sound (WAV)</button>
       <button id="xJson">Register list (JSON)</button>
       <button id="xZip">Every piece as a PNG (ZIP)</button>
+      <button id="xCard">Postcard (PNG)</button>
     </div>
     <h3 style="margin-top:18px">Back to the console</h3>
-    <div class="exp"><button id="xRom">Cartridge (.a26)</button></div>
+    <div class="exp">
+      <label>Size <select id="romMax"><option value="1">up to 4K</option><option value="2">up to 8K</option><option value="4">up to 16K</option><option value="8" selected>up to 32K</option></select></label>
+      <button id="xRom">Cartridge (.a26)</button>
+      <button id="xTitle">Give it a title in Title Cart</button>
+    </div>
     <p class="hint" id="romNote">A 2600 cartridge file of the conversion: it plays the sound you hear in Listen and rolls the lines up the screen as Watch does, with Watch's "Each line shows" and mirror settings. It plays the conversion, not the original file. Run it in Stella or put it on a Harmony or UnoCart; it fits up to 32K (F4), so a long tune stops early and starts again.</p>
+    <p class="hint">The postcard is one 1200 × 630 picture for posting: the Look picture, the file's name, and the sound's shape in the colours of the file's bytes. <b>Give it a title</b> makes a 4K cartridge (a few seconds) and opens it in <a href="https://title-cart.retroverse.studio/">Title Cart</a>, which adds a title screen and a menu for the console switches. The cartridge travels in the link, after the #, which your browser keeps to itself.</p>
     <h3 style="margin-top:18px">Contact sheet</h3>
     <div class="exp"><input type="file" id="file3" multiple hidden><button id="xSheet">Choose files for a contact sheet</button></div>
     <p class="hint">One PNG with a picture of each file you choose, named, in the Look settings above: for comparing a collection at a glance.</p>

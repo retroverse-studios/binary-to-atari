@@ -68,10 +68,11 @@ const mp4 = got.find((f) => f.endsWith('.mp4')); if (mp4) fs.copyFileSync(path.j
 const gif = got.find((f) => f.endsWith('.gif')); if (gif) fs.copyFileSync(path.join(c.saved, gif), `${shots}/watch.gif`);
 const w = got.find((f) => f.endsWith('.wav')); if (w) { const b = fs.readFileSync(path.join(c.saved, w)); must(b.toString('latin1', 0, 4) === 'RIFF' && b.readUInt32LE(24) === 31440, 'the WAV is at the TIA rate, 31,440 a second on NTSC'); }
 const examples = await c.js('[...document.getElementById("example").options].map((o) => o.value).filter(Boolean)');
-must(examples.length >= 8, `${examples.length} example carts`);
+must(examples.length >= 12, `${examples.length} examples`);
 for (const ex of examples) {
   await c.js(`(() => { const s = document.getElementById('example'); s.value = '${ex}'; s.dispatchEvent(new Event('change')); })()`); await c.wait(300);
   must(await c.js(lit('cv')) > 500, `example ${ex}: ${await c.js('document.getElementById("fmeta").textContent')}`);
+  if (ex === 'sound') must(await c.js('document.querySelector("input[name=listen]:checked").value === "smp" && document.getElementById("smpLines").value === "1" && !document.getElementById("smpBoth").checked && document.getElementById("smpRuns").checked'), 'the WAV example sets Samples, 1 line, high half, runs played');
   if (ex === 'wake-diver') {
     must(await c.js('!document.getElementById("winRow").hidden && +document.getElementById("winRange").max > 0'), 'Wake Diver shows the window slider: ' + await c.js('document.getElementById("winLabel").textContent'));
     await c.js(`(() => { const r = document.getElementById('winRange'); r.value = r.max; r.dispatchEvent(new Event('input')); })()`); await c.wait(400);
@@ -100,6 +101,32 @@ await c.js(`(() => { const s = document.getElementById('pcLay'); s.value = 'row'
 { const before = new Set(fs.readdirSync(c.saved)); await c.js('document.getElementById("xZip").click()'); await c.wait(300); await c.until('!document.body.dataset.busy', 60000); await c.wait(500);
   const z = fs.readdirSync(c.saved).find((f) => !before.has(f) && f.endsWith('.zip')), b = z && fs.readFileSync(path.join(c.saved, z));
   const n = b ? b.readUInt16LE(b.length - 12) : 0; must(n === 32, `every piece as a PNG, in a ZIP: ${z} with ${n} pictures`); if (z) fs.copyFileSync(path.join(c.saved, z), `${shots}/pieces.zip`); }
+// the WAV example left Samples on; the rest of the test plays opcode music, as before
+await c.js(`(() => { const r = document.getElementById('ls-ops'); r.checked = true; r.dispatchEvent(new Event('change')); })()`); await c.wait(300);
+// typed text
+await c.js('document.getElementById("typeBtn").click()'); await c.wait(400);
+must(await c.js('document.getElementById("fname").textContent') === 'Hello from the Atari 2600!' && /4,096 bytes · raw/.test(await c.js('document.getElementById("fmeta").textContent')), 'Type text opens the text as plain bytes, repeated to 4K: ' + await c.js('document.getElementById("fmeta").textContent'));
+await c.js(`(() => { const t = document.getElementById('textIn'); t.value = 'Binary to Atari'; t.dispatchEvent(new Event('input')); })()`); await c.wait(600);
+must(await c.js('document.getElementById("fname").textContent') === 'Binary to Atari' && /4,096 bytes/.test(await c.js('document.getElementById("fmeta").textContent')), 'typing reads the new text, still 4K');
+await c.js(`(() => { const r = document.getElementById('textRep'); r.value = '1'; r.dispatchEvent(new Event('change')); })()`); await c.wait(400);
+must(/^15 bytes/.test(await c.js('document.getElementById("fmeta").textContent')), 'once: 15 bytes for 15 letters: ' + await c.js('document.getElementById("fmeta").textContent'));
+await c.js(`(() => { const r = document.getElementById('textRep'); r.value = '4096'; r.dispatchEvent(new Event('change')); })()`); await c.wait(400);
+await c.shot(`${shots}/typed-text.png`);
+await c.js('document.activeElement.blur()');
+// the postcard
+{ const before = new Set(fs.readdirSync(c.saved)); await c.js('document.getElementById("xCard").click()'); await c.wait(800);
+  const p = fs.readdirSync(c.saved).find((f) => !before.has(f) && f.includes('postcard')), b = p && fs.readFileSync(path.join(c.saved, p));
+  must(!!b && b.readUInt32BE(16) === 1200 && b.readUInt32BE(20) === 630, `a postcard, 1200 x 630: ${p}`); if (p) fs.copyFileSync(path.join(c.saved, p), `${shots}/postcard.png`); }
+// Title Cart gets a 4K cartridge in its link
+{ await c.js('window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; document.getElementById("xTitle").click()'); await c.wait(300);
+  const u = await c.js('window.__opened[0] || ""'), m = /^https:\/\/title-cart\.retroverse\.studio\/#rom=([\w-]+)&name=(.+)$/.exec(u), b = m && Buffer.from(m[1], 'base64url');
+  must(!!b && b.length === 4096 && b[0] === 0x78, `Title Cart opens with a 4K cartridge in its link: ${b?.length} bytes, ${m && decodeURIComponent(m[2])}`); }
+// a size for the cartridge
+{ await c.js(`(() => { const s = document.getElementById('example'); s.value = 'piton'; s.dispatchEvent(new Event('change')); })()`); await c.wait(500);
+  await c.js(`(() => { const s = document.getElementById('romMax'); s.value = '2'; s.dispatchEvent(new Event('change')); })()`);
+  const before = new Set(fs.readdirSync(c.saved)); await c.js('document.getElementById("xRom").click()'); await c.wait(800);
+  const a = fs.readdirSync(c.saved).find((f) => !before.has(f) && f.endsWith('.a26')); must(!!a && fs.statSync(path.join(c.saved, a)).size === 8192, 'up to 8K gives an 8K cartridge: ' + a);
+  await c.js(`(() => { const s = document.getElementById('romMax'); s.value = '8'; s.dispatchEvent(new Event('change')); const e = document.getElementById('example'); e.value = 'last-spur'; e.dispatchEvent(new Event('change')); })()`); await c.wait(500); }
 { const before = new Set(fs.readdirSync(c.saved)); await c.js('document.getElementById("xRom").click()'); await c.wait(800);
   const a = fs.readdirSync(c.saved).find((f) => !before.has(f) && f.endsWith('.a26')), b = a && fs.readFileSync(path.join(c.saved, a));
   must(!!b && b.length % 4096 === 0 && b.length <= 32768 && b[0] === 0x78, `back to the console: ${a}, ${b?.length} bytes, ${await c.js('document.getElementById("xMsg").textContent')}`); if (a) fs.copyFileSync(path.join(c.saved, a), `${shots}/cartridge.a26`); }
