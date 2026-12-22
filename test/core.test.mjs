@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { readFile, addressOf, plausibleReset, WINDOW } from '../src/core/file.js';
+import { readFile, addressOf, plausibleReset, windowStart, WINDOW } from '../src/core/file.js';
 import { decode, format } from '../src/core/cpu.js';
 import { PALETTES, OPS } from '../src/core/tables.js';
 import { colourMap, spriteStrip, tvFrame, hilbert } from '../src/core/look.js';
@@ -216,4 +216,15 @@ test('the Watch screen: looks, curved glass, smooth scrolling, sprite view and c
   const sprite = watchPixels(f, pal, 'ntsc', 2000, { view: 'sprite' }), row = 96 * 160, v = f.bytes[2000];
   for (let bit = 0; bit < 8; bit++) assert.equal(sprite.px[row + 64 + bit * 4] !== 0xff000000, !!(v & (0x80 >> bit)), 'the middle line is the byte, as a quad-width player');
   for (const card of [titleCard(pal, 'ntsc', 'piton.bin', 'NTSC OPCODE MUSIC', 0), endCard(pal, 'pal', 0)]) assert.ok(card.px.some((c) => c !== 0xff000000));
+});
+
+test('a window read from part of a big file is the same as one read from the whole file', () => {
+  const all = new Uint8Array(1_000_000); for (let i = 0; i < all.length; i++) all[i] = (i * 37) ^ (i >> 9);
+  for (const start of [0, 5000, 400_000, 999_000]) {
+    const a = readFile(all, start, { scheme: 'raw' });
+    const off = windowStart(start, all.length), part = all.slice(off, off + WINDOW);
+    const b = readFile(part, start, { scheme: 'raw', total: all.length, offset: off });
+    assert.equal(b.start, a.start); assert.equal(b.total, a.total); assert.deepEqual(b.bytes, a.bytes);
+    assert.deepEqual(b.pieces, a.pieces); assert.deepEqual(b.unused, a.unused);
+  }
 });

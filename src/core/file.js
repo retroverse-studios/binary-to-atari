@@ -8,13 +8,19 @@ export const PIECE = 4096;        // a cartridge's address space
 export const UNUSED_RUN = 16;     // this many identical bytes in a row count as unused
 
 
-// all: the whole file. start: where the window begins, rounded down to a 4K piece, except
-// that the last window ends at the end of the file. split: 'auto' to cut the file the way its
-// cartridge scheme does, or a piece size (4096, 2048, 1024) to choose.
-export function readFile(all, start = 0, { split = 'auto', scheme = detectScheme(all) } = {}) {
-  const total = all.length, last = Math.max(0, total - WINDOW);
-  start = start >= last ? last : Math.max(0, start - (start % PIECE));
-  const bytes = all.subarray(start, start + WINDOW), n = bytes.length;
+// Where a window that is asked to begin at `start` really begins: rounded down to a 4K piece,
+// except that the last window ends at the end of the file.
+export function windowStart(start, total) {
+  const last = Math.max(0, total - WINDOW);
+  return start >= last ? last : Math.max(0, start - (start % PIECE));
+}
+
+// all: the file's bytes. start: where the window begins (see windowStart). split: 'auto' to cut
+// the file the way its cartridge scheme does, or a piece size (4096, 2048, 1024) to choose.
+// For a big file, `all` may hold only part of it: the bytes from `offset`, out of `total`.
+export function readFile(all, start = 0, { split = 'auto', scheme = detectScheme(all), total = all.length, offset = 0 } = {}) {
+  start = windowStart(start, total);
+  const bytes = all.subarray(start - offset, start - offset + WINDOW), n = bytes.length;
   const size = split === 'auto' || !split ? (n <= 2048 ? 2048 : SCHEMES[scheme].size) : Math.min(+split, n <= 2048 ? 2048 : PIECE);
   // A piece smaller than 4K is a slice, seen at $F000, except that the cartridge's last slice is
   // always in view at the top, where the console reads its start address. A whole 2K cartridge

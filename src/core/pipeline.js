@@ -11,8 +11,8 @@ import { TV, samplesPerFrame, sampleRate } from './tv.js';
 import { colourMap, spriteStrip, tvFrame } from './look.js';
 
 // A window of the file, read, decoded both ways and traced.
-export function open(all, { start = 0, split = 'auto', scheme = detectScheme(all) } = {}) {
-  const f = readFile(all, start, { split, scheme }), tr = trace(f);
+export function open(all, { start = 0, split = 'auto', scheme = detectScheme(all), total = all.length, offset = 0 } = {}) {
+  const f = readFile(all, start, { split, scheme, total, offset }), tr = trace(f);
   return { f, scheme, tr, insAll: decode(f), insTr: decodeTraced(f, tr.kind) };
 }
 
