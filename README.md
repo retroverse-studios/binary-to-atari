@@ -39,6 +39,7 @@ Run it with no arguments for every option. `npm link` puts it on your path as `b
 | [`src/core/`](src/core/) | Reading the file, bank schemes, the trace, the pictures, the register lists, remix, the TIA synth, the Watch screen and the cartridge builder. No page code, so the tests and the CLI use it too |
 | [`src/app.js`](src/app.js) | The page's code: the controls, playback, compare, saving |
 | [`src/video.js`](src/video.js), [`src/gif.js`](src/gif.js) | Saving Watch as a video or a GIF |
+| [`src/emulator/`](src/emulator/) | The emulator that plays a saved cartridge on the page (6502.ts's Stellerator), packed into the page by the build |
 | [`cli/`](cli/) | The command-line tool |
 | [`tools/cartridge/kernel.asm`](tools/cartridge/kernel.asm) | The program inside a saved cartridge ([`tools/build-rom-kernel.mjs`](tools/build-rom-kernel.mjs) assembles it with dasm) |
 | [`src/build.mjs`](src/build.mjs) | Bundles it all into one HTML file, with the licence texts at its foot |
@@ -47,7 +48,7 @@ Run it with no arguments for every option. `npm link` puts it on your path as `b
 | [`tools/test-page.mjs`](tools/test-page.mjs) | The browser test behind `make test` |
 | [`JOURNAL.md`](JOURNAL.md) | What was asked, tried and decided |
 
-The TIA sound code is a port of 6502.ts's `PCMChannel` (MIT, Christian Speckner). Video uses mp4-muxer and webm-muxer, and GIFs gifenc (all MIT).
+The TIA sound code is a port of 6502.ts's `PCMChannel` (MIT, Christian Speckner). *Play it here* runs a saved cartridge in Stellerator, 6502.ts's emulator. Video uses mp4-muxer and webm-muxer, and GIFs gifenc (all MIT).
 
 ## Who made this, and how
 

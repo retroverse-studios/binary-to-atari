@@ -17,7 +17,7 @@
   
 </div></div>
 <main class="in doc-wrap has-toc">
-  <nav class="toc" aria-label="Contents"><ol><li class="l2"><a href="#brief">Brief</a></li><li class="l2"><a href="#scope-for-v1">Scope for v1</a></li><li class="l2"><a href="#input">Input</a></li><li class="l2"><a href="#look">Look</a></li><li class="l2"><a href="#listen">Listen</a></li><li class="l2"><a href="#watch">Watch</a></li><li class="l2"><a href="#added-in-v2">Added in v2</a></li><li class="l2"><a href="#added-after-v2">Added after v2</a></li><li class="l2"><a href="#architecture">Architecture</a></li><li class="l2"><a href="#licensing-and-dependencies">Licensing and dependencies</a></li><li class="l2"><a href="#roadmap">Roadmap</a></li><li class="l2"><a href="#future-work">Future work</a></li><li class="l2"><a href="#open-questions">Open questions</a></li></ol></nav>
+  <nav class="toc" aria-label="Contents"><ol><li class="l2"><a href="#brief">Brief</a></li><li class="l2"><a href="#scope-for-v1">Scope for v1</a></li><li class="l2"><a href="#input">Input</a></li><li class="l2"><a href="#look">Look</a></li><li class="l2"><a href="#listen">Listen</a></li><li class="l2"><a href="#watch">Watch</a></li><li class="l2"><a href="#added-in-v2">Added in v2</a></li><li class="l2"><a href="#added-after-v2">Added after v2</a></li><li class="l2"><a href="#added-on-22-december-2026">Added on 22 December 2026</a></li><li class="l2"><a href="#architecture">Architecture</a></li><li class="l2"><a href="#licensing-and-dependencies">Licensing and dependencies</a></li><li class="l2"><a href="#roadmap">Roadmap</a></li><li class="l2"><a href="#future-work">Future work</a></li><li class="l2"><a href="#open-questions">Open questions</a></li></ol></nav>
   <article class="doc">
 <p><em>What does your binary look, sound and play like on an Atari?</em></p>
 <p>Michael Borck · Retroverse Studios · 19 December 2026</p>
@@ -410,6 +410,14 @@
 <li><strong>Files that are not cartridges</strong> play every byte in opcode music, since there is no program to follow.</li>
 <li><strong>Examples stored gzipped</strong> and unpacked in the browser, which made room for <em>Many Worlds</em> (128K) and <em>Wake Diver</em> (256K).</li>
 </ul>
+<h2 id="added-on-22-december-2026">Added on 22 December 2026</h2>
+<p>After an audit of the page, Michael chose three fixes and one feature.</p>
+<ul>
+<li><strong>Play it here.</strong> Back to the console runs the cartridge on the page, in Stellerator, the emulator from 6502.ts, as Cartwright does. Its two parts (the worker that runs the console and the screen that draws it) are bundled on their own, stored gzipped in the page (about 170 KB of its 478 KB) and unpacked the first time someone presses the button. They start from <code>blob:</code> URLs, so the page's policy allows <code>blob:</code> scripts and workers; it still allows no network and no <code>eval</code>. Two packages in the emulator make code from strings (setimmediate2 and microevent.ts), so the build changes those few lines to plain code that does the same, and fails if anything else in the emulator still does it. The note under the screen gives its speed as a share of a real console's.</li>
+<li><strong>Big files a window at a time.</strong> A file over 4 MB is never read whole: the page reads only the 64 KB window in view, and reads again when the window moves. Before, a film of a few gigabytes was read into memory first and could crash the tab. Files that big are never cartridges, so they are read as plain bytes.</li>
+<li><strong>The page opens on <em>Piton</em>.</strong> The sample cart is mostly unused bytes, so the first view was a flat yellow square; <em>Piton</em> fills its picture.</li>
+<li><strong>A steadier browser test.</strong> The postcard check waited a fixed 0.8 s for the file and failed once; it now waits for the file to appear.</li>
+</ul>
 <h2 id="architecture">Architecture</h2>
 <p>One core of plain functions does the work, with no page code in it. The web page and a later CLI are thin layers on that core, and one register list drives both the sound and the rolling picture.</p>
 <p><img src="assets/pages/docs-img-architecture.svg" alt="One register list drives the sound and the rolling picture" /></p>
@@ -466,9 +474,15 @@
 <tbody>
 <tr>
 <td><a href="https://github.com/6502ts/6502.ts">6502.ts</a> 1.1.4, Christian Speckner</td>
-<td>NTSC and PAL palettes, opcode table, TIA sound code</td>
+<td>NTSC and PAL palettes, opcode table, TIA sound code, and Stellerator, the emulator behind Play it here</td>
 <td>MIT</td>
 <td>Already used by Cartwright, Title Cart and Hack Kit</td>
+</tr>
+<tr>
+<td>worker-rpc, microevent.ts, async-mutex, thumbulator.ts (Christian Speckner), screenfull, setimmediate2, seedrandom, tslib</td>
+<td>Parts of 6502.ts's emulator</td>
+<td>MIT; tslib 0BSD</td>
+<td>In the page only as part of the emulator</td>
 </tr>
 <tr>
 <td>Title Cart</td>
@@ -524,7 +538,7 @@
 <h2 id="future-work">Future work</h2>
 <p>What is left, roughly in order of value.</p>
 <ul>
-<li><strong>Firefox and Safari.</strong> The browser test runs in Chrome only. Firefox, run with no window, draws the page and its first example.</li>
+<li><strong>Firefox and Safari.</strong> The browser test runs in Chrome only, and Play it here needs WebGL. Firefox, run with no window, draws the page and its first example.</li>
 <li><strong>Tracing through RAM.</strong> Follow jumps whose address is built in RAM or read from a table, so cartridges like <em>Last Spur</em> show their code.</li>
 <li><strong>More from the cartridge.</strong> The sprite view and the samples mode in Back to the console; samples need a program that changes the volume many times a line.</li>
 <li><strong>Other voices.</strong> More ways to map instructions to sound in opcode music.</li>

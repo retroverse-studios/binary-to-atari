@@ -100,3 +100,19 @@ Michael asked for other ideas that keep the page simple. The model suggested fiv
 - **Typed text repeated to 4K** was read as a 4K cartridge, and opcode music traced 1.1 seconds of "code" in it. Typed text is now always plain bytes, and any file that is not a cartridge plays every byte in opcode music.
 - The browser test's later steps assumed opcode music and a keyboard free for the keys, so after the WAV example and the text box it now puts both back.
 - Firefox, run with no window, drew the page and its first example.
+
+## 22 December 2026: an audit, three fixes, and the cartridge on the page
+
+Before moving on to another project, Michael asked for an audit and for ideas. The tests passed, except that the postcard check failed once and passed when run again. The model found three things to fix and suggested four features; Michael chose the fixes and *Play it here*.
+
+- **Big files.** The page showed a 64 KB window but read the whole file first, so a film of a few gigabytes could crash the tab. A file over 4 MB is now read one window at a time. A unit test checks that a window read from part of a file is the same as one read from the whole, and the browser test opens a 20 MB file and slides to its end.
+- **The postcard check** waited a fixed 0.8 s for the file; it now waits for the file to appear.
+- **The first view.** The sample cart is about 80% unused bytes, so the page opened on a flat yellow square. The model drew five example carts side by side and the page now opens on *Piton*, which fills its picture.
+- **Play it here** runs the saved cartridge on the page, in Stellerator, the emulator from 6502.ts, the way Cartwright plays games. Bundled whole it is about 520 KB, which would have nearly tripled the page, so its two parts are stored gzipped (about 170 KB) and unpacked on the first press. The page then grew from 304 KB to 478 KB.
+
+Things that came up on the way:
+
+- The emulator would not start: the page's policy forbids making code from strings, and two packages inside the emulator do it. setimmediate2 uses `(1, eval)("this")` to find the global object, and microevent.ts builds its event dispatchers with `new Function`. The model found them by catching the browser's report of the blocked line. The build now swaps those lines for plain code that does the same, and stops if anything else in the emulator makes code from a string. The page's policy gained `blob:` for scripts and workers, and still allows no network and no `eval`.
+- The emulator reports its speed as the TIA's clock, 3.57 MHz on NTSC, which means little to most people; the note now says "100% of a real console's speed".
+- In the full browser test the new button stayed disabled: switching Listen away from Samples turned the other two cartridge buttons back on but not this one.
+- The other ideas, a microphone input and following code through tables and RAM, were left for later.

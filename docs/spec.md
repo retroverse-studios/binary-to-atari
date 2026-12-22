@@ -229,6 +229,15 @@ Built on 20 December 2026, from the model's suggestions, all of which Michael ch
 - **Files that are not cartridges** play every byte in opcode music, since there is no program to follow.
 - **Examples stored gzipped** and unpacked in the browser, which made room for *Many Worlds* (128K) and *Wake Diver* (256K).
 
+## Added on 22 December 2026
+
+After an audit of the page, Michael chose three fixes and one feature.
+
+- **Play it here.** Back to the console runs the cartridge on the page, in Stellerator, the emulator from 6502.ts, as Cartwright does. Its two parts (the worker that runs the console and the screen that draws it) are bundled on their own, stored gzipped in the page (about 170 KB of its 478 KB) and unpacked the first time someone presses the button. They start from `blob:` URLs, so the page's policy allows `blob:` scripts and workers; it still allows no network and no `eval`. Two packages in the emulator make code from strings (setimmediate2 and microevent.ts), so the build changes those few lines to plain code that does the same, and fails if anything else in the emulator still does it. The note under the screen gives its speed as a share of a real console's.
+- **Big files a window at a time.** A file over 4 MB is never read whole: the page reads only the 64 KB window in view, and reads again when the window moves. Before, a film of a few gigabytes was read into memory first and could crash the tab. Files that big are never cartridges, so they are read as plain bytes.
+- **The page opens on *Piton*.** The sample cart is mostly unused bytes, so the first view was a flat yellow square; *Piton* fills its picture.
+- **A steadier browser test.** The postcard check waited a fixed 0.8 s for the file and failed once; it now waits for the file to appear.
+
 ## Architecture
 
 One core of plain functions does the work, with no page code in it. The web page and a later CLI are thin layers on that core, and one register list drives both the sound and the rolling picture.
@@ -255,7 +264,8 @@ The project can be MIT, like Title Cart and Hack Kit, because everything it need
 
 | Dependency | Used for | Licence | Note |
 | --- | --- | --- | --- |
-| [6502.ts](https://github.com/6502ts/6502.ts) 1.1.4, Christian Speckner | NTSC and PAL palettes, opcode table, TIA sound code | MIT | Already used by Cartwright, Title Cart and Hack Kit |
+| [6502.ts](https://github.com/6502ts/6502.ts) 1.1.4, Christian Speckner | NTSC and PAL palettes, opcode table, TIA sound code, and Stellerator, the emulator behind Play it here | MIT | Already used by Cartwright, Title Cart and Hack Kit |
+| worker-rpc, microevent.ts, async-mutex, thumbulator.ts (Christian Speckner), screenfull, setimmediate2, seedrandom, tslib | Parts of 6502.ts's emulator | MIT; tslib 0BSD | In the page only as part of the emulator |
 | Title Cart | Single-page build, licence notices, no-network rule | MIT | Michael's own |
 | Cartwright | Tracing disassembler, register names, tuning and drum tables | GPL-3.0 | GPL-3.0 only because it bundles batari Basic. The files used here are Michael's own and depend only on 6502.ts, so they can be used under MIT |
 | esbuild | Bundling the page into one file | MIT | Build time only |
@@ -278,7 +288,7 @@ The prototype from the first session is now packaged the way Title Cart is: one 
 
 What is left, roughly in order of value.
 
-- **Firefox and Safari.** The browser test runs in Chrome only. Firefox, run with no window, draws the page and its first example.
+- **Firefox and Safari.** The browser test runs in Chrome only, and Play it here needs WebGL. Firefox, run with no window, draws the page and its first example.
 - **Tracing through RAM.** Follow jumps whose address is built in RAM or read from a table, so cartridges like *Last Spur* show their code.
 - **More from the cartridge.** The sprite view and the samples mode in Back to the console; samples need a program that changes the volume many times a line.
 - **Other voices.** More ways to map instructions to sound in opcode music.
