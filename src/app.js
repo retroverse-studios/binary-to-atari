@@ -2,7 +2,7 @@
 import { PALETTES } from './core/tables.js';
 import { TV, samplesPerFrame, sampleRate } from './core/tv.js';
 import { detectScheme } from './core/scheme.js';
-import { readFile, plausibleReset, pieceIndex, addressOf, WINDOW, PIECE } from './core/file.js';
+import { readFile, plausibleReset, pieceIndex, addressOf, windowStart, WINDOW, PIECE } from './core/file.js';
 import { decode, format } from './core/cpu.js';
 import { trace, decodeTraced } from './core/trace.js';
 import { guessSprites } from './core/sprites.js';
@@ -20,7 +20,8 @@ import { contactSheet } from './core/sheet.js';
 import { buildRom } from './core/rom.js';
 import { postcard } from './core/postcard.js';
 
-const EXAMPLES = EXAMPLE_CARTS;   // put in by the build: [{ id, title, note, link, b64 }]
+const EXAMPLES = EXAMPLE_CARTS;   // put in by the build: [{ id, title, note, link, b64, first }]
+const OPENING = EXAMPLES.find((e) => e.first) ?? EXAMPLES[0];   // what the page opens on
 const OTHER = 1 << 24;            // in a comparison, bytes of the second file are numbered from here
 
 const $ = (id) => document.getElementById(id);
@@ -37,24 +38,43 @@ const thisPage = () => new TextEncoder().encode('<!DOCTYPE html>\n' + document.d
 const unpack = async (ex) => new Uint8Array(await new Response(new Blob([fromB64(ex.b64)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 
 const S = {
-  all: new Uint8Array(0), name: '', example: null, f: null, ins: null, other: null,
+  src: null, name: '', example: null, f: null, ins: null, other: null,
   look: null, tl: null, startByte: 0, hoverByte: -1, playByte: -1, playLen: 1,
   audio: null, ctx: null, busy: false,
 };
 
 // ---------- opening a file ----------
-function load(all, name, example = null, { at = 0, win = 0, scheme = null } = {}) {
-  stop();
-  S.all = all; S.name = name; S.example = example; S.hoverByte = -1; S.scheme = scheme ?? detectScheme(all);
+// A file's bytes. A file bigger than BIG is read one window at a time, so a film of several
+// gigabytes never has to fit in memory: `all` then holds only the window that begins at
+// `offset`, out of `total` bytes. Files that big are never cartridges.
+const BIG = 4 << 20;
+const whole = (all) => ({ all, offset: 0, total: all.length, file: null });
+const fromFile = async (file) => file.size > BIG ? { all: new Uint8Array(0), offset: -1, total: file.size, file } : whole(new Uint8Array(await file.arrayBuffer()));
+const within = (src) => ({ total: src.total, offset: src.offset, ...(src.file ? { scheme: 'raw' } : {}) });
+const needs = (src, start) => !!src?.file && src.offset !== windowStart(start, src.total);
+async function bring(src, start) {
+  const s = windowStart(start, src.total), b = new Uint8Array(await src.file.slice(s, s + WINDOW).arrayBuffer());
+  src.all = b; src.offset = s;
+}
+
+function load(src, name, example = null, { at = 0, win = 0, scheme = null } = {}) {
+  stop(); emuStop();
+  S.src = src; S.name = name; S.example = example; S.hoverByte = -1; S.scheme = scheme ?? (src.file ? 'raw' : detectScheme(src.all));
   $('example').value = example?.id ?? '';
   openWindow(win * PIECE, at);
 }
 
 function openWindow(start, at = 0) {
   stop();
-  S.F = open(S.all, { start, split: $('split').value, scheme: S.scheme }); S.f = S.F.f; S.insAll = S.F.insAll; S.tr = S.F.tr; S.insTr = S.F.insTr;
+  const s = windowStart(start, S.src.total), late = [S.src, S.other].filter((x) => needs(x, s));
+  if (late.length) {     // read the window first; a later choice made meanwhile wins
+    const n = ++ticket;
+    Promise.all(late.map((x) => bring(x, s))).then(() => { if (n === ticket) openWindow(start, at); }, (e) => msg('The file could not be read: ' + e.message));
+    return;
+  }
+  S.F = open(S.src.all, { start, split: $('split').value, scheme: S.scheme, total: S.src.total, offset: S.src.offset }); S.f = S.F.f; S.insAll = S.F.insAll; S.tr = S.F.tr; S.insTr = S.F.insTr;
   S.startByte = Math.min(at, Math.max(0, S.f.bytes.length - 1));
-  if (S.other) S.other.f = readFile(S.other.all, S.f.start, { split: S.f.pieces[0].size });
+  if (S.other) S.other.f = readFile(S.other.all, S.f.start, { split: S.f.pieces[0].size, ...within(S.other) });
   const f = S.f;
   $('fname').textContent = S.name || 'No file';
   $('fmeta').textContent = `${f.total.toLocaleString()} bytes · ${f.kind}`;
@@ -73,17 +93,17 @@ function openWindow(start, at = 0) {
   pieces(); compareLabel(); render(); buildTimeline();
 }
 function windowLabel() {
-  const s = Math.min(+$('winRange').value * PIECE, S.all.length - WINDOW), e = Math.min(S.all.length, s + WINDOW);
-  $('winLabel').textContent = `bytes $${hex(s, 5)} to $${hex(e - 1, 5)} of ${S.all.length.toLocaleString()}`;
+  const t = S.src.total, s = Math.min(+$('winRange').value * PIECE, t - WINDOW), e = Math.min(t, s + WINDOW);
+  $('winLabel').textContent = `bytes $${hex(s, 5)} to $${hex(e - 1, 5)} of ${t.toLocaleString()}`;
 }
 
 // Each open takes a ticket, so a slow one finishing after a later choice is dropped.
 let ticket = 0;
-async function openFile(file) { if (!file) return; const n = ++ticket, b = new Uint8Array(await file.arrayBuffer()); if (n === ticket) load(b, file.name); }
+async function openFile(file) { if (!file) return; const n = ++ticket, src = await fromFile(file); if (n === ticket) load(src, file.name); }
 async function openExample(id) {
-  const ex = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0];
+  const ex = EXAMPLES.find((e) => e.id === id) ?? OPENING;
   if (ex.settings) applyHash(ex.settings);          // the settings that show this example best
-  const n = ++ticket, b = ex.self ? thisPage() : await unpack(ex); if (n === ticket) load(b, ex.file, ex);
+  const n = ++ticket, b = ex.self ? thisPage() : await unpack(ex); if (n === ticket) load(whole(b), ex.file, ex);
 }
 
 function pieces() {
@@ -99,9 +119,8 @@ function pieces() {
 // ---------- comparing two files ----------
 async function openOther(file) {
   if (!file) return;
-  const all = new Uint8Array(await file.arrayBuffer());
-  S.other = { all, name: file.name, f: readFile(all, S.f.start, { split: S.f.pieces[0].size }) };
-  setRadio('view', 'look'); compareLabel(); render();
+  S.other = { ...(await fromFile(file)), name: file.name, f: null };
+  setRadio('view', 'look'); openWindow(S.f.start, S.startByte);
 }
 function compareLabel() {
   $('cmpRow').hidden = !S.other; $('cmp').hidden = !!S.other;
@@ -252,7 +271,7 @@ function buildTimeline() {
     : mode === 'reg'
       ? `Each frame plays the next ${o.oneChannel ? 3 : 6} bytes as ${o.oneChannel ? 'AUDC0, AUDF0, AUDV0' : 'AUDC0, AUDF0, AUDV0, AUDC1, AUDF1, AUDV1'}. Unused runs are one short rest.`
       : (S.tl.allBytes ? (S.scheme === 'raw' ? 'This is not a cartridge, so there is no program to follow and every byte plays. ' : 'The trace found almost no code here, so every byte plays. ') : '') + 'Loads, stores and arithmetic play notes on channel 0; branches, jumps and returns play drums on channel 1; BRK ($00) and NOP rest. Unused runs are one short rest.';
-  $('xTitle').disabled = $('xRom').disabled = S.busy || mode === 'smp'; $('xTitle').title = $('xRom').title = mode === 'smp' ? 'Samples change the volume several times a TV line; a cartridge made here sets the sound once a frame, so choose the register stream or opcode music' : '';
+  $('xHere').disabled = $('xTitle').disabled = $('xRom').disabled = S.busy || mode === 'smp'; $('xHere').title = $('xTitle').title = $('xRom').title = mode === 'smp' ? 'Samples change the volume several times a TV line; a cartridge made here sets the sound once a frame, so choose the register stream or opcode music' : '';
   S.playByte = -1; updatePlay(0); listing(S.startByte);
 }
 
@@ -267,7 +286,7 @@ function remixSettings() {
 // ---------- playback ----------
 let raf = 0, onEnd = null;
 async function start(extra, ended) {
-  stop(); if (!S.tl || !S.tl.frames) return;
+  stop(); emuStop(); if (!S.tl || !S.tl.frames) return;
   try {
     const ctx = S.ctx || (S.ctx = new AudioContext()); await ctx.resume();
     const buf = ctx.createBuffer(1, S.tl.pcm.length, S.tl.rate); buf.copyToChannel(S.tl.pcm, 0);
@@ -362,7 +381,7 @@ function save(filename, blob) {
   msg('Saved ' + filename);
 }
 const base = () => (S.name || 'file').replace(/\.[^.]*$/, '').replace(/[^\w -]+/g, '_');
-const busy = (on) => { S.busy = on; document.body.dataset.busy = on ? '1' : ''; for (const id of ['xVid', 'xGif', 'xPcGif', 'xZip', 'xSheet', 'xRom', 'xTitle', 'xCard']) $(id).disabled = on || ((id === 'xRom' || id === 'xTitle') && radio('listen') === 'smp'); };
+const busy = (on) => { S.busy = on; document.body.dataset.busy = on ? '1' : ''; for (const id of ['xVid', 'xGif', 'xPcGif', 'xZip', 'xSheet', 'xRom', 'xTitle', 'xHere', 'xCard']) $(id).disabled = on || (['xRom', 'xTitle', 'xHere'].includes(id) && radio('listen') === 'smp'); };
 
 $('xPng').onclick = () => {
   if (radio('view') === 'watch') { $('wv').toBlob((bl) => save(`${base()} watch ${tvName()}.png`, bl), 'image/png'); return; }
@@ -384,6 +403,40 @@ $('xTitle').onclick = () => {
   window.open(`https://title-cart.retroverse.studio/#rom=${b64}&name=${encodeURIComponent(`${base()} ${radio('listen')} ${tvName()}.a26`)}`, '_blank', 'noopener');
   msg(`Opened Title Cart with a 4K cartridge of ${r.seconds.toFixed(1)} s${r.whole ? '' : ` (of ${(T.frames / T.fps).toFixed(1)} s)`}.`);
 };
+
+// ---------- playing the cartridge here ----------
+// Stellerator, the emulator from 6502.ts, as Cartwright uses it. Its two parts are packed in the
+// page (EMULATOR, put in by the build) and unpacked the first time someone presses Play it here.
+let emu = null;
+const unpackText = (b64) => new Response(new Blob([fromB64(b64)]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+const blobUrl = (text) => URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+async function emulator() {
+  if (emu) return emu;
+  const [front, worker] = await Promise.all([unpackText(EMULATOR.front), unpackText(EMULATOR.worker)]);
+  await new Promise((ok, no) => { const s = document.createElement('script'); s.src = blobUrl(front); s.onload = ok; s.onerror = () => no(new Error('the emulator did not load')); document.head.append(s); });
+  emu = new self.Stellerator6502($('emuCv'), blobUrl(worker), {
+    keyboardTarget: $('emuBox'), enableKeyboard: false, enableGamepad: false, enableTouch: false,   // the cartridge reads no controls
+    fullscreenViaKeyboard: false, pauseViaKeyboard: false, resetViaKeyboard: false,
+    tvEmulation: 'composite', scalingMode: 'qis', phosphorLevel: 0.5, scanlineLevel: 0.2,
+  });
+  // It reports its speed as the TIA's clock: 3,579,545 a second on an NTSC console, 3,546,894 on PAL and SECAM.
+  emu.frequencyUpdate.addHandler((hz) => { if (emu.getState() === 'running') $('emuNote').textContent = `Running in the emulator, at ${Math.round(hz * 100 / (tvName() === 'ntsc' ? 3579545 : 3546894))}% of a real console's speed.`; });
+  return emu;
+}
+function emuStop() { if (emu && emu.getState() === 'running') { emu.stop(); $('emuNote').textContent = 'Stopped.'; } }
+$('xHere').onclick = async () => {
+  const T = S.tl; if (!T || !T.frames || radio('listen') === 'smp') return;
+  stop(); const r = cartridge(+$('romMax').value);
+  $('emuBox').hidden = false; $('emuNote').textContent = 'Starting the emulator…';
+  try {
+    const e = await emulator(); await e.stop();
+    if (await e.run(r.bytes, tvName()) === 'error') throw e.lastError() ?? new Error('it would not start');
+    e.resize(); $('emuBox').scrollIntoView({ block: 'nearest' });
+    msg(`Playing a ${r.bytes.length / 1024}K cartridge (${r.scheme}) of ${r.seconds.toFixed(1)} s in the emulator. It starts again at the end.`);
+  } catch (err) { $('emuNote').textContent = 'The emulator could not start: ' + (err.message ?? err); }
+};
+$('emuStop').onclick = emuStop;
+
 $('xCard').onclick = () => {
   if (!S.look) return;
   const k = S.f.kind.split(':')[0].replace(/ in 4K pieces.*/, ''), what = `${/^[A-Z0-9+]+$/.test(k) ? k + ' cartridge' : k}, ${LISTEN_NAMES[radio('listen')]}`;
@@ -502,7 +555,8 @@ $('file3').onchange = async (e) => {
   try {
     const mode = radio('look'), items = [];
     for (const file of list) {
-      const F = open(new Uint8Array(await file.arrayBuffer()), { split: $('split').value });
+      const src = await fromFile(file); if (src.file) await bring(src, 0);
+      const F = open(src.all, { split: $('split').value, ...within(src) });
       const o = { pieces: $('pcLay').value === 'row' ? 'grid' : $('pcLay').value, dimShared: $('pcDim').checked, mark: $('mark').value, kind: F.tr.kind };
       const L = mode === 'ss' ? spriteStrip(F.f, pal().u32, { height: +$('ssH').value, flip: $('ssFlip').checked, wide: $('ssWide').checked, colour: +$('ssCol').value, ...o })
         : mode === 'tv' ? tvFrame(F.f, pal().u32, tvName(), { bgOnly: $('tvBg').checked, mirror: $('tvMir').checked })
@@ -543,7 +597,7 @@ let typing = 0;
 function loadText() {
   const t = new TextEncoder().encode($('textIn').value || ' '), fill = +$('textRep').value, n = Math.max(t.length, fill), b = new Uint8Array(n);
   for (let i = 0; i < n; i += t.length) b.set(t.subarray(0, Math.min(t.length, n - i)), i);
-  ++ticket; load(b, $('textIn').value.trim().replace(/\s+/g, ' ').slice(0, 40) || 'typed text', null, { scheme: 'raw' });   // text, never a cartridge
+  ++ticket; load(whole(b), $('textIn').value.trim().replace(/\s+/g, ' ').slice(0, 40) || 'typed text', null, { scheme: 'raw' });   // text, never a cartridge
 }
 $('typeBtn').onclick = () => { $('textRow').hidden = false; loadText(); $('textIn').focus(); $('textIn').select(); };
 $('textIn').oninput = () => { clearTimeout(typing); typing = setTimeout(loadText, 250); };
@@ -581,5 +635,5 @@ addEventListener('keydown', (e) => {
 
 // Settings from a link, then the example it names (or the sample cart).
 const linked = applyHash(location.hash);
-const first = EXAMPLES.find((e) => e.id === linked.ex) ?? EXAMPLES[0];
-unpack(first).then((b) => load(b, first.file, first, linked));
+const first = EXAMPLES.find((e) => e.id === linked.ex) ?? OPENING;
+unpack(first).then((b) => load(whole(b), first.file, first, linked));

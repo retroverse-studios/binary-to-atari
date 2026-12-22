@@ -17,7 +17,8 @@
     "file": "piton.bin",
     "title": "Piton (4K)",
     "note": "From The Deep Six: cross a ring of 255 chambers on a rope, with no jump button.",
-    "link": "https://deep-six.retroverse.studio/piton/"
+    "link": "https://deep-six.retroverse.studio/piton/",
+    "first": true
   },
   {
     "id": "dot-and-dash",

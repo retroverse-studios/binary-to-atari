@@ -15,7 +15,10 @@ const shots = 'build/shots'; fs.mkdirSync(shots, { recursive: true });
 const c = await chrome(pathToFileURL(path.resolve('site/binary-to-atari.html')).href); await c.wait(800);
 const lit = (id) => `(() => { const c = document.getElementById('${id}'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2] > 30; return n; })()`;
 const pick = (name, value) => c.js(`(() => { const e = document.querySelector('input[name=${name}][value=${value}]'); e.checked = true; e.dispatchEvent(new Event('change')); })()`);
-must(/sample-cart\.bin/.test(await c.js('document.getElementById("fname").textContent')), 'the sample cart opens with the page');
+must(/piton\.bin/.test(await c.js('document.getElementById("fname").textContent')), 'Piton opens with the page');
+// the checks below were written for the sample cart, which has code and data in known places
+await c.js(`(() => { const s = document.getElementById('example'); s.value = 'sample'; s.dispatchEvent(new Event('change')); })()`); await c.wait(400);
+must(/sample-cart\.bin/.test(await c.js('document.getElementById("fname").textContent')), 'the sample cart opens from the list');
 must(await c.js('document.documentElement.scrollWidth <= innerWidth'), 'nothing hangs over the side');
 for (const [mode, name] of [['cm', 'colour map'], ['ss', 'sprite strip'], ['tv', 'TV frames']]) {
   await pick('look', mode); await c.wait(150);
@@ -114,13 +117,24 @@ await c.js(`(() => { const r = document.getElementById('textRep'); r.value = '40
 await c.shot(`${shots}/typed-text.png`);
 await c.js('document.activeElement.blur()');
 // the postcard
-{ const before = new Set(fs.readdirSync(c.saved)); await c.js('document.getElementById("xCard").click()'); await c.wait(800);
-  const p = fs.readdirSync(c.saved).find((f) => !before.has(f) && f.includes('postcard')), b = p && fs.readFileSync(path.join(c.saved, p));
+// Waits up to 5 s for a new saved file whose name passes `test`. Chrome gives a file its name
+// only once it is written in full.
+async function savedFile(before, test) {
+  for (let t = 0; t < 50; t++) { const f = fs.readdirSync(c.saved).find((f) => !before.has(f) && test(f) && !f.endsWith('.crdownload')); if (f) return f; await c.wait(100); }
+}
+{ const before = new Set(fs.readdirSync(c.saved)); await c.js('document.getElementById("xCard").click()');
+  const p = await savedFile(before, (f) => f.includes('postcard')), b = p && fs.readFileSync(path.join(c.saved, p));
   must(!!b && b.readUInt32BE(16) === 1200 && b.readUInt32BE(20) === 630, `a postcard, 1200 x 630: ${p}`); if (p) fs.copyFileSync(path.join(c.saved, p), `${shots}/postcard.png`); }
 // Title Cart gets a 4K cartridge in its link
 { await c.js('window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; document.getElementById("xTitle").click()'); await c.wait(300);
   const u = await c.js('window.__opened[0] || ""'), m = /^https:\/\/title-cart\.retroverse\.studio\/#rom=([\w-]+)&name=(.+)$/.exec(u), b = m && Buffer.from(m[1], 'base64url');
   must(!!b && b.length === 4096 && b[0] === 0x78, `Title Cart opens with a 4K cartridge in its link: ${b?.length} bytes, ${m && decodeURIComponent(m[2])}`); }
+// the cartridge plays on the page, in the emulator
+{ await c.js('document.getElementById("xHere").click()'); let note = '';
+  for (let t = 0; t < 80 && !/Running|could not/.test(note); t++) { await c.wait(100); note = await c.js('document.getElementById("emuNote").textContent'); }
+  must(/Running in the emulator/.test(note), 'Play it here runs the cartridge in the emulator: ' + note);
+  await c.wait(1500); await c.shot(`${shots}/play-here.png`);
+  await c.js('document.getElementById("emuStop").click()'); must(await c.js('document.getElementById("emuNote").textContent') === 'Stopped.', 'and Stop stops it'); }
 // a size for the cartridge
 { await c.js(`(() => { const s = document.getElementById('example'); s.value = 'piton'; s.dispatchEvent(new Event('change')); })()`); await c.wait(500);
   await c.js(`(() => { const s = document.getElementById('romMax'); s.value = '2'; s.dispatchEvent(new Event('change')); })()`);
@@ -141,6 +155,14 @@ await c.choose(big); await c.wait(600);
 must(await c.js('!document.getElementById("winRow").hidden'), 'a 300,000-byte file shows the window slider');
 await c.js(`(() => { const r = document.getElementById('winRange'); r.value = r.max; r.dispatchEvent(new Event('change')); })()`); await c.wait(400);
 must(/to \$493DF of 300,000/.test(await c.js('document.getElementById("winLabel").textContent')), 'the window slides to the end: ' + await c.js('document.getElementById("winLabel").textContent'));
+// a file too big to hold in memory is read a window at a time
+{ const huge = path.join(c.saved, '../huge.bin'), fd = fs.openSync(huge, 'w'), chunk = Buffer.alloc(1 << 20);
+  for (let m = 0; m < 20; m++) { for (let i = 0; i < chunk.length; i++) chunk[i] = ((m << 20) + i) * 37 ^ (((m << 20) + i) >> 9); fs.writeSync(fd, chunk); } fs.closeSync(fd);
+  await c.choose(huge); await c.wait(800);
+  must(/^20,971,520 bytes/.test(await c.js('document.getElementById("fmeta").textContent')), 'a 20 MB file opens: ' + await c.js('document.getElementById("fmeta").textContent'));
+  await c.js(`(() => { const r = document.getElementById('winRange'); r.value = r.max; r.dispatchEvent(new Event('change')); })()`); await c.wait(600);
+  must(/to \$13FFFFF of 20,971,520/i.test(await c.js('document.getElementById("winLabel").textContent')), 'and slides to its end: ' + await c.js('document.getElementById("winLabel").textContent'));
+  must(await c.js(lit('cv')) > 300, 'the end of it is drawn'); fs.unlinkSync(huge); }
 await c.js(`(() => { const s = document.getElementById('example'); s.value = 'sample'; s.dispatchEvent(new Event('change')); })()`); await c.wait(300);
 const otherFile = path.join(c.saved, '../other.bin'), sample = fs.readFileSync('samples/sample-cart.bin'); const changed = Buffer.from(sample); for (let i = 0x400; i < 0x420; i++) changed[i] ^= 0xFF; fs.writeFileSync(otherFile, changed);
 { const { root } = await c.send('DOM.getDocument'), { nodeId } = await c.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file2' }); await c.send('DOM.setFileInputFiles', { files: [otherFile], nodeId }); }

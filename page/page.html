@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Binary to Atari</title>
 <meta name="description" content="Any file, seen and heard by an Atari 2600: its bytes drawn with the console's colours and sprite rules, played through its TIA sound chip, and rolled up a TV screen. Everything happens in your browser; nothing is uploaded.">
@@ -61,6 +61,7 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
 .bezel{background:#0b0908;border-radius:14px;padding:12px;border:3px solid #2b221c;box-shadow:inset 0 0 0 2px #000}
 .scr{position:relative;max-height:68vh;overflow:auto;border-radius:6px;background:#000}
 .scr canvas{display:block;width:100%;image-rendering:pixelated}
+.emu{margin-top:12px;max-width:640px}.emu canvas{aspect-ratio:4/3;height:auto}
 #ovl{position:absolute;inset:0 auto auto 0;cursor:crosshair;image-rendering:auto}
 #wv{display:block;width:100%;border-radius:18px;background:#000}
 .bezel:fullscreen{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0;border:0;border-radius:0;background:#000}
@@ -277,8 +278,13 @@ footer summary{cursor:pointer;min-height:44px;padding:10px 0}
       <label>Size <select id="romMax"><option value="1">up to 4K</option><option value="2">up to 8K</option><option value="4">up to 16K</option><option value="8" selected>up to 32K</option></select></label>
       <button id="xRom">Cartridge (.a26)</button>
       <button id="xTitle">Give it a title in Title Cart</button>
+      <button id="xHere">Play it here</button>
     </div>
-    <p class="hint" id="romNote">A 2600 cartridge file of the conversion: it plays the sound you hear in Listen and rolls the lines up the screen as Watch does, with Watch's "Each line shows" and mirror settings. It plays the conversion, not the original file. Run it in Stella or put it on a Harmony or UnoCart; it fits up to 32K (F4), so a long tune stops early and starts again.</p>
+    <div id="emuBox" class="emu" hidden>
+      <div class="bezel"><div class="scr"><canvas id="emuCv" width="640" height="480"></canvas></div></div>
+      <div class="exp"><button id="emuStop">Stop</button><span class="hint" id="emuNote"></span></div>
+    </div>
+    <p class="hint" id="romNote">A 2600 cartridge file of the conversion: it plays the sound you hear in Listen and rolls the lines up the screen as Watch does, with Watch's "Each line shows" and mirror settings. It plays the conversion, not the original file. <b>Play it here</b> runs the cartridge on this page in Stellerator, the emulator from 6502.ts, so you can see a real 2600 program play it. Run it in Stella or put it on a Harmony or UnoCart; it fits up to 32K (F4), so a long tune stops early and starts again.</p>
     <p class="hint">The postcard is one 1200 × 630 picture for posting: the Look picture, the file's name, and the sound's shape in the colours of the file's bytes. <b>Give it a title</b> makes a 4K cartridge (a few seconds) and opens it in <a href="https://title-cart.retroverse.studio/">Title Cart</a>, which adds a title screen and a menu for the console switches. The cartridge travels in the link, after the #, which your browser keeps to itself.</p>
     <h3 style="margin-top:18px">Contact sheet</h3>
     <div class="exp"><input type="file" id="file3" multiple hidden><button id="xSheet">Choose files for a contact sheet</button></div>
