@@ -98,7 +98,7 @@ must(/3E: 2K slices/.test(await c.js('document.getElementById("fmeta").textConte
 await set('split', '4096'); must(await c.js('document.querySelectorAll("#pieces tr").length') === 16, 'and in 4K pieces when asked'); await set('split', 'auto');
 const beforePg = new Set(fs.readdirSync(c.saved));
 await c.js('document.getElementById("xPcGif").click()'); await c.wait(200); await c.until('!document.body.dataset.busy', 60000);
-const pg = fs.readdirSync(c.saved).find((f) => !beforePg.has(f) && f.endsWith('pieces ntsc.gif'));
+let pg; for (let i = 0; i < 25 && !pg; i++) { await c.wait(200); pg = fs.readdirSync(c.saved).find((f) => !beforePg.has(f) && f.endsWith('pieces ntsc.gif')); }   // the file lands a moment after the page is done
 must(pg && fs.readFileSync(path.join(c.saved, pg)).toString('latin1', 0, 6) === 'GIF89a', 'it saves a GIF of the pieces: ' + pg); if (pg) fs.copyFileSync(path.join(c.saved, pg), `${shots}/pieces.gif`);
 await c.js(`(() => { const s = document.getElementById('pcLay'); s.value = 'row'; s.dispatchEvent(new Event('input')); })()`);
 { const before = new Set(fs.readdirSync(c.saved)); await c.js('document.getElementById("xZip").click()'); await c.wait(300); await c.until('!document.body.dataset.busy', 60000); await c.wait(500);
